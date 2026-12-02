@@ -19,6 +19,7 @@ This repository provides an end-to-end, modular pipeline that:
 5. **Generates Dense Vectors with BGE-M3**: computes 1024-dimensional normalized embeddings with FP16 half-precision optimization tailored for RTX 3050 6GB Laptop GPU.
 6. **Indexes into Qdrant & BM25**: stores vectors and rich metadata payloads in a persistent Qdrant vector database collection alongside a synchronized BM25 sparse lexical index for document lifecycle management.
 7. **Performs Hybrid Retrieval & Reranking**: combines BGE-M3 dense search and BM25 sparse retrieval via Reciprocal Rank Fusion (RRF), then optionally reranks candidates using `BAAI/bge-reranker-v2-m3`.
+8. **Executes Agentic RAG with LangGraph**: classifies query complexity (`simple` vs `multi_hop`), decomposes multi-hop questions, invokes M04 Hybrid Search as a `StructuredTool`, aggregates deduplicated evidence, and generates citation-verified Vietnamese answers via OpenAI-compatible or local vLLM models.
 
 ### Project Status
 
@@ -28,7 +29,7 @@ This repository provides an end-to-end, modular pipeline that:
 | **Milestone 02** | Vietnamese OCR, Per-Page Routing & Layout Processing | **COMPLETED** |
 | **Milestone 03** | Intelligent Chunking, BGE-M3 FP16 Embedding & Qdrant | **COMPLETED** |
 | **Milestone 04** | Hybrid Retrieval (Dense Vector + BM25) & Cross-Encoder Reranking | **COMPLETED** |
-| **Milestone 05** | Agentic RAG Pipeline with LangGraph & Multi-Hop Reasoning | *Upcoming* |
+| **Milestone 05** | Agentic RAG Pipeline with LangGraph & Multi-Hop Reasoning | **COMPLETED** |
 | **Milestone 06** | Contextual Compression, Guardrails & Evaluation (RAGAS / TruLens) | *Upcoming* |
 | **Milestone 07** | Scalable Asynchronous Queue & Distributed Processing (Redis / Celery) | *Upcoming* |
 | **Milestone 08** | Production Observability, Tracing & Containerized Deployment | *Upcoming* |
@@ -46,7 +47,9 @@ This repository provides an end-to-end, modular pipeline that:
 - **BM25 Sparse Retrieval**: Vietnamese-aware tokenization, Unicode NFC normalization, keyword indexing via `PositiveBM25Okapi` (Lucene smooth IDF), atomic JSON index persistence, and synchronization with Qdrant on document indexing and deletion.
 - **Hybrid Search**: Combines BGE-M3 Dense Retrieval and BM25 Sparse Retrieval using Reciprocal Rank Fusion (RRF), including chunk-level candidate deduplication and rank/score provenance tracking.
 - **Cross-Encoder Reranking**: Integrates `BAAI/bge-reranker-v2-m3` for query-document relevance scoring, with FP16 half-precision on CUDA, shared GPU inference locking (`_GPU_INFERENCE_LOCK`), dynamic batch-halving OOM recovery, and automatic CPU fallback.
-- **Asynchronous REST API**: Asynchronous FastAPI endpoints with chunked streaming upload validation (20 MB ceiling), typed Pydantic v2 schemas, and standard HTTP error codes (400, 413, 415, 422, 500).
+- **LangGraph Agentic RAG & Multi-Hop Routing**: Stateful `StateGraph` orchestration classifying `simple` vs `multi_hop` queries, decomposing complex questions without splitting simple ones, calling M04 Hybrid Search via a `StructuredTool`, deduplicating chunks across sub-queries, enforcing bounded iterations/tool budgets, and verifying source citations (`filename`, `page`, `chunk_id`).
+- **Prompt-Injection-Hardened Grounded Generation**: Configurable OpenAI-compatible & local vLLM LLM client (`httpx`) wrapping document chunks in untrusted XML delimiters, refusing unsupported claims with explicit `insufficient_evidence` responses, and omitting private chain-of-thought.
+- **Asynchronous REST API**: Asynchronous FastAPI endpoints with chunked streaming upload validation (20 MB ceiling), typed Pydantic v2 schemas, and standard HTTP error codes (400, 413, 415, 422, 500, 502, 504).
 
 ---
 
@@ -102,6 +105,20 @@ flowchart TD
         RRFFusion --> Reranker["Cross-Encoder Reranking<br/>(BAAI/bge-reranker-v2-m3, FP16 / CPU Fallback)"]
         Reranker --> HybridResp["Top-K Relevant Chunks<br/>(HybridSearchResponse)"]
     end
+
+    subgraph AgenticRAG["6. Agentic RAG Workflow (LangGraph StateGraph)"]
+        RAGQuery["POST /rag/query"] --> RouteNode["route_query<br/>(simple vs multi_hop decomposition)"]
+        RouteNode --> RetrieveNode["retrieve<br/>(hybrid_document_search StructuredTool)"]
+        RetrieveNode --> HybridResp
+        HybridResp --> AggregateNode["aggregate_evidence<br/>(Deduplicate by chunk_id)"]
+        AggregateNode -->|"evidence == empty"| InsuffNode["insufficient_evidence<br/>(Safe refusal)"]
+        AggregateNode -->|"evidence > 0"| GenNode["generate_answer<br/>(OpenAI-compatible / vLLM, untrusted tags)"]
+        GenNode --> ValidateNode["validate_answer<br/>(Verify cited_chunk_ids & grounding)"]
+        ValidateNode -->|"retry_retrieve (within budget)"| RetrieveNode
+        ValidateNode -->|"retry_generate (max 1)"| GenNode
+        ValidateNode -->|"finalize"| RAGResp["RAGQueryResponse<br/>(answer, citations, metadata)"]
+        InsuffNode --> RAGResp
+    end
 ```
 
 ---
@@ -124,6 +141,8 @@ flowchart TD
 | **Reranking Model** | BAAI/bge-reranker-v2-m3 | \- | Cross-Encoder joint query-document relevance scoring |
 | **Embedding & Reranking Framework** | `sentence-transformers` | 3.0.0+ | BGE-M3 embedding & `CrossEncoder` FP16 inference |
 | **Deep Learning Framework** | PyTorch (CUDA 12.4) | 2.6.0+cu124 | GPU-accelerated inference with FP16 support |
+| **Agentic Orchestration** | `langgraph` / `langchain-core` | 1.0+ (tested 1.2.25) | `StateGraph` workflow, conditional routing, `StructuredTool` |
+| **LLM Integration** | OpenAI-Compatible HTTPX Client | `httpx` 0.28+ | Configurable OpenAI / local vLLM `/chat/completions` client |
 | **Vector Database** | Qdrant | 1.20.2 (Engine) | Persistent vector store with Cosine distance metric |
 | **Vector DB Client** | `qdrant-client` | 1.20.0 | Vector index management, upsert, query_points |
 | **Testing** | Pytest / HTTPX | 9.2+ / 0.28+ | Unit, regression, and API integration testing |
@@ -139,7 +158,8 @@ vietnamese-document-intelligence/
 │   │   ├── routes/
 │   │   │   ├── __init__.py
 │   │   │   ├── documents.py          # POST /documents/parse, POST /documents/parse-async
-│   │   │   └── indexing.py           # POST /documents/index, /search/vector, /search/hybrid, DELETE /documents/{id}
+│   │   │   ├── indexing.py           # POST /documents/index, /search/vector, /search/hybrid, DELETE /documents/{id}
+│   │   │   └── rag.py                # POST /rag/query (Milestone 05 Agentic RAG)
 │   │   └── __init__.py
 │   ├── core/
 │   │   ├── __init__.py
@@ -148,16 +168,21 @@ vietnamese-document-intelligence/
 │   ├── schemas/
 │   │   ├── __init__.py
 │   │   ├── chunk.py                  # TextChunk, SearchRequest/Response, HybridSearchRequest/Response
-│   │   └── document.py               # DocumentSegment, DocumentParseResponse, HealthResponse
+│   │   ├── document.py               # DocumentSegment, DocumentParseResponse, HealthResponse
+│   │   └── rag.py                    # RAGQueryRequest, RAGCitation, RAGExecutionMetadata, RAGQueryResponse
 │   ├── services/
 │   │   ├── __init__.py               # Service layer exports
+│   │   ├── agentic_rag_graph.py      # LangGraph StateGraph workflow, nodes & conditional routing (M05)
+│   │   ├── agentic_rag_service.py    # High-level Agentic RAG service decoupled from FastAPI routes (M05)
 │   │   ├── bm25_service.py           # BM25 sparse retrieval, Vietnamese NFC tokenizer & persistence (M04)
 │   │   ├── document_parser.py        # Unified ingestion coordinator for PDF, DOCX, XLSX
 │   │   ├── document_router.py        # Per-page native vs OCR routing analysis
 │   │   ├── embedding_service.py      # BGE-M3 FP16 inference, adaptive batching, CPU fallback
 │   │   ├── hybrid_search_service.py  # Dense + BM25 + RRF fusion + Reranking orchestrator (M04)
 │   │   ├── layout_processor.py       # 2-column reading order, bounding boxes, table reconstruction
+│   │   ├── llm_service.py            # Configurable OpenAI-compatible / local vLLM HTTPX client (M05)
 │   │   ├── ocr_engine.py             # PaddleOCR Vietnamese inference engine
+│   │   ├── rag_tools.py              # LangGraph StructuredTool wrapping M04 HybridSearchService (M05)
 │   │   ├── reranker_service.py       # BAAI/bge-reranker-v2-m3 FP16 Cross-Encoder & OOM fallback (M04)
 │   │   ├── text_chunker.py           # Intelligent structure-aware and table-aware chunker
 │   │   └── vector_store.py           # Qdrant client wrapper (upsert, search, deduplication, delete)
@@ -187,6 +212,7 @@ vietnamese-document-intelligence/
 │   └── validate_demo_dataset.py      # Demo dataset integrity and constraint validator
 ├── tests/
 │   ├── __init__.py
+│   ├── test_agentic_rag.py           # LangGraph routing, multi-hop tools, citations & /rag/query API (M05)
 │   ├── test_bm25.py                  # BM25 indexing, persistence, Vietnamese tokenization & deletion
 │   ├── test_chunking.py              # Intelligent chunking & table header preservation
 │   ├── test_document_parser.py       # Native PDF, DOCX, XLSX parsing
@@ -304,6 +330,39 @@ Copy-Item .env.example .env
 | `RERANKER_MAX_LENGTH` | `512` | Maximum tokenized pair sequence length |
 | `RERANKER_USE_FP16` | `True` | Enable FP16 half-precision for Cross-Encoder on GPU |
 | `RERANKER_SNAPSHOT_PATH` | `null` | Optional local path to pre-downloaded reranker snapshot |
+| `LLM_PROVIDER` | `"openai_compatible"` | Configured LLM provider identifier |
+| `LLM_BASE_URL` | `"https://api.openai.com/v1"` | OpenAI-compatible or local vLLM base URL |
+| `LLM_API_KEY` | `null` | API key from environment (optional for local vLLM endpoints) |
+| `LLM_MODEL` | `"gpt-4o-mini"` | Target Vietnamese-capable LLM model name |
+| `LLM_TEMPERATURE` | `0.0` | Sampling temperature for deterministic grounded generation |
+| `LLM_MAX_TOKENS` | `1024` | Maximum completion token limit |
+| `LLM_TIMEOUT_SECONDS` | `60.0` | HTTP request timeout per LLM completion call |
+| `LLM_MAX_RETRIES` | `2` | Maximum retries on transient HTTP 429/5xx or timeout errors |
+| `RAG_MAX_SUB_QUERIES` | `4` | Maximum decomposed sub-queries for multi-hop questions |
+| `RAG_MAX_HOP_ITERATIONS` | `2` | Maximum LangGraph retrieval loop iterations |
+| `RAG_MAX_TOOL_CALLS` | `6` | Hard cap on hybrid retrieval tool invocations per query |
+| `RAG_DEFAULT_TOP_K` | `5` | Default top chunks returned per sub-query tool call |
+| `RAG_CANDIDATE_LIMIT` | `20` | Default per-retriever candidate pool in hybrid tool calls |
+| `RAG_MAX_EVIDENCE_CHUNKS` | `10` | Maximum deduplicated chunks passed to answer generation |
+| `RAG_ENABLE_RERANKING` | `True` | Default Cross-Encoder reranking flag inside RAG retrieval |
+
+### LLM Provider Setup (OpenAI or Local vLLM)
+
+Credentials are never hardcoded; configure your `.env` before calling `POST /rag/query`:
+
+- **OpenAI / Hosted OpenAI-Compatible Endpoint**:
+  ```ini
+  LLM_BASE_URL="https://api.openai.com/v1"
+  LLM_API_KEY="sk-your-key-here"
+  LLM_MODEL="gpt-4o-mini"
+  ```
+- **Local vLLM Deployment** (no API key required on `localhost`/`127.0.0.1` unless enforced by your server):
+  ```ini
+  LLM_PROVIDER="vllm"
+  LLM_BASE_URL="http://127.0.0.1:8001/v1"
+  LLM_API_KEY=""
+  LLM_MODEL="Qwen/Qwen2.5-7B-Instruct"
+  ```
 
 ### Model Download & Caching
 
@@ -617,7 +676,83 @@ curl.exe -X POST "http://127.0.0.1:8000/search/hybrid" `
 
 ---
 
-### 6. `DELETE /documents/{document_id}`
+### 6. `POST /rag/query`
+
+Executes the Milestone 05 LangGraph Agentic RAG pipeline: routes simple vs multi-hop queries, invokes M04 Hybrid Search across sub-queries, deduplicates evidence chunks, generates a strictly grounded Vietnamese answer using the configured OpenAI-compatible or local vLLM model, and validates source citations.
+
+- **Content-Type**: `application/json`
+- **Body Fields**:
+  - `query` *(string, required)*: User question in Vietnamese or English
+  - `top_k` *(int, default* `5`*)*: Maximum chunks retrieved per sub-query (`1..20`)
+  - `candidate_limit` *(int, default* `20`*)*: Per-retriever candidates before fusion (`2..100`)
+  - `document_id` *(string, optional)*: Restrict retrieval to a single `document_id`
+  - `enable_reranking` *(bool, default* `true`*)*: Enable `BAAI/bge-reranker-v2-m3` during tool retrieval
+  - `max_iterations` *(int, optional)*: Override maximum multi-hop retrieval iterations (`1..5`)
+
+**Example Request:**
+
+```powershell
+curl.exe -X POST "http://127.0.0.1:8000/rag/query" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "query": "Đối chiếu mức lương Level 2 trong quy chế nội bộ và ngân sách nâng cấp GPU trong đề xuất dự án RAG?",
+    "top_k": 5,
+    "candidate_limit": 20,
+    "enable_reranking": true
+  }'
+```
+
+**Example Response (HTTP 200):**
+
+```json
+{
+  "query": "Đối chiếu mức lương Level 2 trong quy chế nội bộ và ngân sách nâng cấp GPU trong đề xuất dự án RAG?",
+  "answer": "Theo Quy chế nội bộ, mức lương cơ bản cho Level 2 là 40,000,000 VND với thưởng dự án 15%. Trong Đề xuất dự án RAG, ngân sách nâng cấp máy chủ GPU được đề xuất là 120,000,000 VND.",
+  "citations": [
+    {
+      "chunk_id": "doc_quy_che_chunk_0003",
+      "document_id": "doc_quy_che",
+      "filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
+      "page": null,
+      "content_type": "table",
+      "score": 0.9412,
+      "excerpt": "| Level 2 | 40,000,000 VND | 15% |"
+    },
+    {
+      "chunk_id": "doc_de_xuat_rag_chunk_0005",
+      "document_id": "doc_de_xuat_rag",
+      "filename": "docx_02_de_xuat_du_an_rag.docx",
+      "page": null,
+      "content_type": "table",
+      "score": 0.8920,
+      "excerpt": "Ngân sách đề xuất nâng cấp máy chủ GPU: 120,000,000 VND."
+    }
+  ],
+  "insufficient_evidence": false,
+  "status": "answered",
+  "metadata": {
+    "route": "multi_hop",
+    "sub_queries": [
+      "Mức lương Level 2 trong quy chế nội bộ doanh nghiệp",
+      "Ngân sách nâng cấp GPU trong đề xuất dự án RAG"
+    ],
+    "iterations": 1,
+    "tool_calls": 2,
+    "total_retrieved_chunks": 6,
+    "unique_evidence_chunks": 4,
+    "model": "gpt-4o-mini",
+    "insufficient_evidence": false,
+    "validation_passed": true,
+    "execution_time_ms": 1420.55
+  }
+}
+```
+
+**Error Responses**: Returns `400` for blank queries, `422` for empty/invalid JSON payloads, `502` on upstream LLM provider errors, and `504` on LLM timeouts. Private chain-of-thought is never exposed.
+
+---
+
+### 7. `DELETE /documents/{document_id}`
 
 Deletes all points and indexed payloads associated with the given `document_id` from both Qdrant and the synchronized BM25 index.
 
@@ -801,10 +936,13 @@ pytest -v tests/test_reranker.py
 
 # 9. Hybrid Search Fusion & API (Milestone 04)
 pytest -v tests/test_hybrid_search.py
+
+# 10. Agentic RAG Workflow & API (Milestone 05)
+pytest -v tests/test_agentic_rag.py
 ```
 
 > [!NOTE]
-> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`.
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **81 passed** across all 11 test modules with Qdrant running on `localhost:6333`.
 
 ---
 
@@ -814,6 +952,7 @@ pytest -v tests/test_hybrid_search.py
 2. **Complex Merged Tables**: Single-level tabular grids are mapped to row/column arrays. Multi-level headers and merged cells (`rowspan`/`colspan`) in scanned image documents undergo simplified linear reconstruction.
 3. **Upstream OCR Noise Impact on Retrieval**: Character-level recognition errors on scanned documents (such as degraded Vietnamese diacritics in `pdf_scan_02_bien_ban_nghiem_thu.pdf`) reduce both lexical BM25 matching and Cross-Encoder precision, as observed on `Q08` in the M04 benchmark.
 4. **Reranker Latency & Evaluation Scope**: Cross-Encoder reranking adds \~266 ms per query over RRF-only search (`320.2 ms` vs `53.7 ms` avg on RTX 3050 6GB; set `enable_reranking: false` when lower latency is preferred). Benchmark results reflect 16 queries over 10 synthetic documents (`embedded_in_memory` Qdrant mode) and should be re-validated on target production corpora.
+5. **External LLM Dependency & Pending End-to-End RAG Eval**: `POST /rag/query` requires an active OpenAI-compatible API key (`LLM_API_KEY`) or local vLLM server (`LLM_BASE_URL`). Milestone 05 correctness is verified via deterministic mocked LangGraph and API tests; quantitative end-to-end generation quality benchmarking (RAGAS / TruLens) and contextual compression are deferred to Milestone 06.
 
 ---
 
@@ -845,11 +984,12 @@ pytest -v tests/test_hybrid_search.py
   - Cross-Encoder reranking (`BAAI/bge-reranker-v2-m3`) with FP16 CUDA acceleration, OOM recovery, and CPU fallback
   - `POST /search/hybrid` API endpoint and synchronized BM25 index updates on document indexing and deletion
 
-- [ ] **Milestone 05: Agentic RAG Pipeline with LangGraph & Multi-Hop Reasoning**
+- [x] **Milestone 05: Agentic RAG Pipeline with LangGraph & Multi-Hop Reasoning**
 
-  - Contextual compression and hallucination checking
-  - Multi-hop query routing and agentic tool-calling with LangGraph
-  - Integration with Vietnamese-capable Large Language Models (LLMs)
+  - Query complexity routing (`simple` vs `multi_hop`) and bounded multi-hop sub-query decomposition
+  - `StateGraph` orchestration with conditional edges, `StructuredTool` wrapper for M04 `HybridSearchService`, and deduplicated evidence aggregation
+  - Configurable OpenAI-compatible and local vLLM client (`httpx`) with prompt-injection XML delimiters, verified citations, and explicit insufficient-evidence handling
+  - `POST /rag/query` REST endpoint with HTTP `400`/`502`/`504` error handling and zero chain-of-thought leakage
 
 - [ ] **Milestone 06: Contextual Compression, Guardrails & Evaluation**
 

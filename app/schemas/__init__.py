@@ -8,6 +8,12 @@ from app.schemas.document import (
     HealthResponse,
     SegmentType,
 )
+from app.schemas.rag import (
+    RAGCitation,
+    RAGExecutionMetadata,
+    RAGQueryRequest,
+    RAGQueryResponse,
+)
 
 __all__ = [
     "FileType",
@@ -16,4 +22,8 @@ __all__ = [
     "DocumentMetadata",
     "DocumentParseResponse",
     "HealthResponse",
+    "RAGQueryRequest",
+    "RAGCitation",
+    "RAGExecutionMetadata",
+    "RAGQueryResponse",
 ]

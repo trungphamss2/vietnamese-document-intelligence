@@ -80,3 +80,21 @@ class HybridSearchError(DocumentParserException):
 
     pass
 
+
+class AgenticRAGError(DocumentParserException):
+    """Raised when Agentic RAG orchestration fails."""
+
+    pass
+
+
+class LLMClientError(AgenticRAGError):
+    """Raised when LLM provider request fails or returns unusable output."""
+
+    pass
+
+
+class LLMTimeoutError(LLMClientError):
+    """Raised when an LLM provider request times out."""
+
+    pass
+

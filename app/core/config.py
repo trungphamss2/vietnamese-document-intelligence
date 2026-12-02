@@ -79,6 +79,23 @@ class Settings(BaseSettings):
     RERANKER_USE_FP16: bool = True
     RERANKER_SNAPSHOT_PATH: Optional[str] = None
 
+    # Agentic RAG & LLM Configuration (Milestone 05)
+    LLM_PROVIDER: str = "openai_compatible"
+    LLM_BASE_URL: str = "https://api.openai.com/v1"
+    LLM_API_KEY: Optional[str] = None
+    LLM_MODEL: str = "gpt-4o-mini"
+    LLM_TEMPERATURE: float = 0.0
+    LLM_MAX_TOKENS: int = 1024
+    LLM_TIMEOUT_SECONDS: float = 60.0
+    LLM_MAX_RETRIES: int = 2
+    RAG_MAX_SUB_QUERIES: int = 4
+    RAG_MAX_HOP_ITERATIONS: int = 2
+    RAG_MAX_TOOL_CALLS: int = 6
+    RAG_DEFAULT_TOP_K: int = 5
+    RAG_CANDIDATE_LIMIT: int = 20
+    RAG_MAX_EVIDENCE_CHUNKS: int = 10
+    RAG_ENABLE_RERANKING: bool = True
+
 
     model_config = SettingsConfigDict(
         env_file=".env",
