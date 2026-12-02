@@ -17,7 +17,8 @@ This repository provides an end-to-end, modular pipeline that:
 3. **Reconstructs Layout and Tables**: detects reading order across multi-column documents and reconstructs tabular structures into structured matrix data and Markdown tables.
 4. **Performs Intelligent Chunking**: divides documents into contextually intact segments respecting headings, paragraphs, and table boundaries, preserving headers across table row splits.
 5. **Generates Dense Vectors with BGE-M3**: computes 1024-dimensional normalized embeddings with FP16 half-precision optimization tailored for RTX 3050 6GB Laptop GPU.
-6. **Indexes into Qdrant**: stores vectors and rich metadata payloads in a persistent Qdrant vector database collection, providing semantic search and document lifecycle management.
+6. **Indexes into Qdrant & BM25**: stores vectors and rich metadata payloads in a persistent Qdrant vector database collection alongside a synchronized BM25 sparse lexical index for document lifecycle management.
+7. **Performs Hybrid Retrieval & Reranking**: combines BGE-M3 dense search and BM25 sparse retrieval via Reciprocal Rank Fusion (RRF), then optionally reranks candidates using `BAAI/bge-reranker-v2-m3`.
 
 ### Project Status
 
@@ -26,7 +27,7 @@ This repository provides an end-to-end, modular pipeline that:
 | **Milestone 01** | Multi-Format Document Parsing Pipeline & REST API | **COMPLETED** |
 | **Milestone 02** | Vietnamese OCR, Per-Page Routing & Layout Processing | **COMPLETED** |
 | **Milestone 03** | Intelligent Chunking, BGE-M3 FP16 Embedding & Qdrant | **COMPLETED** |
-| **Milestone 04** | Hybrid Retrieval (Dense Vector + BM25) & Cross-Encoder Reranking | *Upcoming* |
+| **Milestone 04** | Hybrid Retrieval (Dense Vector + BM25) & Cross-Encoder Reranking | **COMPLETED** |
 | **Milestone 05** | Agentic RAG Pipeline with LangGraph & Multi-Hop Reasoning | *Upcoming* |
 | **Milestone 06** | Contextual Compression, Guardrails & Evaluation (RAGAS / TruLens) | *Upcoming* |
 | **Milestone 07** | Scalable Asynchronous Queue & Distributed Processing (Redis / Celery) | *Upcoming* |
@@ -42,6 +43,9 @@ This repository provides an end-to-end, modular pipeline that:
 - **Table-Aware Intelligent Chunking**: Divides documents while maintaining semantic hierarchy. Table rows are chunked with repeated column headers to prevent context loss in vector spaces.
 - **Hardware-Optimized BGE-M3 Embeddings**: Configured for NVIDIA GeForce RTX 3050 6GB. Uses FP16 precision, length-based sorting, dynamic batch halving with CUDA Out-Of-Memory (OOM) recovery, and automatic CPU fallback.
 - **Persistent Qdrant Vector DB**: Full CRUD lifecycle support—upsert, metadata filtering, similarity search via Cosine metric, deterministic deduplication on re-indexing, and document deletion.
+- **BM25 Sparse Retrieval**: Vietnamese-aware tokenization, Unicode NFC normalization, keyword indexing via `PositiveBM25Okapi` (Lucene smooth IDF), atomic JSON index persistence, and synchronization with Qdrant on document indexing and deletion.
+- **Hybrid Search**: Combines BGE-M3 Dense Retrieval and BM25 Sparse Retrieval using Reciprocal Rank Fusion (RRF), including chunk-level candidate deduplication and rank/score provenance tracking.
+- **Cross-Encoder Reranking**: Integrates `BAAI/bge-reranker-v2-m3` for query-document relevance scoring, with FP16 half-precision on CUDA, shared GPU inference locking (`_GPU_INFERENCE_LOCK`), dynamic batch-halving OOM recovery, and automatic CPU fallback.
 - **Asynchronous REST API**: Asynchronous FastAPI endpoints with chunked streaming upload validation (20 MB ceiling), typed Pydantic v2 schemas, and standard HTTP error codes (400, 413, 415, 422, 500).
 
 ---
@@ -74,12 +78,29 @@ flowchart TD
         Embedder --> Vectors["1024-dim Dense Vectors<br/>(L2 Normalized)"]
     end
 
-    subgraph VectorStore["4. Vector Database & Semantic Search"]
+    subgraph Indexing["4. Synchronized Index Storage & Deletion"]
         Vectors --> Qdrant["Qdrant Vector Database<br/>(Collection: vietnamese_documents)"]
         Chunks --> Qdrant
-        SearchClient["Client Query<br/>POST /search/vector"] --> EmbedQuery["BGE-M3 Query Embedding"]
-        EmbedQuery --> QdrantSearch["Cosine Similarity Search<br/>(Optional document_id filter)"]
-        QdrantSearch --> SearchResp["SearchResponse<br/>(Ranked Hits, Scores, Snippets)"]
+        Chunks --> BM25Index["BM25 Sparse Index<br/>(PositiveBM25Okapi, JSON Persistence)"]
+        DeleteReq["DELETE /documents/{document_id}"] --> DelQdrant["Delete Points from Qdrant"]
+        DeleteReq --> DelBM25["Delete Chunks from BM25 Index"]
+        DelQdrant -.-> Qdrant
+        DelBM25 -.-> BM25Index
+    end
+
+    subgraph Retrieval["5. Hybrid Retrieval, RRF & Cross-Encoder Reranking"]
+        DenseQuery["POST /search/vector"] --> EmbedQueryDense["BGE-M3 Query Embedding"]
+        EmbedQueryDense --> QdrantDense["Qdrant Cosine Search"]
+        QdrantDense --> DenseResp["SearchResponse (Dense Baseline)"]
+
+        HybridQuery["POST /search/hybrid"] --> EmbedQueryHybrid["BGE-M3 Query Embedding"]
+        HybridQuery --> BM25Tok["Vietnamese NFC Tokenizer"]
+        EmbedQueryHybrid --> DenseRet["Dense Retrieval (BGE-M3 + Qdrant)<br/>Top-N Candidates"]
+        BM25Tok --> SparseRet["Sparse Retrieval (BM25 Index)<br/>Top-N Candidates"]
+        DenseRet --> RRFFusion["RRF Fusion (k=60) & Deduplication<br/>(by chunk_id)"]
+        SparseRet --> RRFFusion
+        RRFFusion --> Reranker["Cross-Encoder Reranking<br/>(BAAI/bge-reranker-v2-m3, FP16 / CPU Fallback)"]
+        Reranker --> HybridResp["Top-K Relevant Chunks<br/>(HybridSearchResponse)"]
     end
 ```
 
@@ -98,6 +119,10 @@ flowchart TD
 | **OCR Framework** | PaddleOCR / PaddlePaddle | 3.7+ / 3.3.1 | Vietnamese deep learning text detection and recognition |
 | **OCR Models** | PP-OCRv6 | v6 | `medium_det`, `medium_rec`, `textline_ori` |
 | **Embedding Model** | BAAI/bge-m3 | \- | 1024-dimensional dense multilingual embeddings |
+| **Sparse Retrieval** | `rank-bm25` (`PositiveBM25Okapi`) | 0.2.2+ | BM25 keyword indexing with Lucene smooth IDF |
+| **Retrieval Fusion** | Reciprocal Rank Fusion (RRF) | \- | Rank-based fusion merging dense and sparse candidates |
+| **Reranking Model** | BAAI/bge-reranker-v2-m3 | \- | Cross-Encoder joint query-document relevance scoring |
+| **Embedding & Reranking Framework** | `sentence-transformers` | 3.0.0+ | BGE-M3 embedding & `CrossEncoder` FP16 inference |
 | **Deep Learning Framework** | PyTorch (CUDA 12.4) | 2.6.0+cu124 | GPU-accelerated inference with FP16 support |
 | **Vector Database** | Qdrant | 1.20.2 (Engine) | Persistent vector store with Cosine distance metric |
 | **Vector DB Client** | `qdrant-client` | 1.20.0 | Vector index management, upsert, query_points |
@@ -114,7 +139,7 @@ vietnamese-document-intelligence/
 │   │   ├── routes/
 │   │   │   ├── __init__.py
 │   │   │   ├── documents.py          # POST /documents/parse, POST /documents/parse-async
-│   │   │   └── indexing.py           # POST /documents/index, POST /search/vector, DELETE /documents/{id}
+│   │   │   └── indexing.py           # POST /documents/index, /search/vector, /search/hybrid, DELETE /documents/{id}
 │   │   └── __init__.py
 │   ├── core/
 │   │   ├── __init__.py
@@ -122,15 +147,18 @@ vietnamese-document-intelligence/
 │   │   └── exceptions.py             # Custom domain exceptions & HTTP error mappings
 │   ├── schemas/
 │   │   ├── __init__.py
-│   │   ├── chunk.py                  # TextChunk, ChunkingConfig, SearchRequest, SearchResponse
+│   │   ├── chunk.py                  # TextChunk, SearchRequest/Response, HybridSearchRequest/Response
 │   │   └── document.py               # DocumentSegment, DocumentParseResponse, HealthResponse
 │   ├── services/
 │   │   ├── __init__.py               # Service layer exports
+│   │   ├── bm25_service.py           # BM25 sparse retrieval, Vietnamese NFC tokenizer & persistence (M04)
 │   │   ├── document_parser.py        # Unified ingestion coordinator for PDF, DOCX, XLSX
 │   │   ├── document_router.py        # Per-page native vs OCR routing analysis
 │   │   ├── embedding_service.py      # BGE-M3 FP16 inference, adaptive batching, CPU fallback
+│   │   ├── hybrid_search_service.py  # Dense + BM25 + RRF fusion + Reranking orchestrator (M04)
 │   │   ├── layout_processor.py       # 2-column reading order, bounding boxes, table reconstruction
 │   │   ├── ocr_engine.py             # PaddleOCR Vietnamese inference engine
+│   │   ├── reranker_service.py       # BAAI/bge-reranker-v2-m3 FP16 Cross-Encoder & OOM fallback (M04)
 │   │   ├── text_chunker.py           # Intelligent structure-aware and table-aware chunker
 │   │   └── vector_store.py           # Qdrant client wrapper (upsert, search, deduplication, delete)
 │   ├── __init__.py
@@ -145,24 +173,30 @@ vietnamese-document-intelligence/
 │   │   └── xlsx/                     # Budget and HR tracking spreadsheets
 │   ├── evaluation_report.json        # Milestone 02 OCR evaluation results
 │   ├── evaluation_report.md          # Milestone 02 OCR evaluation summary
+│   ├── hybrid_retrieval_report.json  # Milestone 04 four-way retrieval benchmark results
+│   ├── hybrid_retrieval_report.md    # Milestone 04 four-way retrieval benchmark summary
 │   ├── semantic_search_report.json   # Milestone 03 semantic search retrieval report
 │   ├── semantic_search_report.md     # Milestone 03 semantic search markdown breakdown
 │   └── vram_benchmark_report.json    # Milestone 03 RTX 3050 6GB VRAM grid benchmark data
 ├── scripts/
 │   ├── benchmark_vram.py             # GPU VRAM and latency grid benchmark runner
 │   ├── evaluate_ocr.py               # CER/WER/latency evaluation script for OCR
+│   ├── evaluate_retrieval_m04.py     # Milestone 04 four-way retrieval & latency benchmark script
 │   ├── evaluate_search.py            # 16-query semantic search benchmark runner
 │   ├── generate_demo_dataset.py      # Reproducible synthetic dataset generator
 │   └── validate_demo_dataset.py      # Demo dataset integrity and constraint validator
 ├── tests/
 │   ├── __init__.py
-│   ├── test_chunking.py              # 5 tests: intelligent chunking & table preservation
-│   ├── test_document_parser.py       # 16 tests: native PDF, DOCX, XLSX parsing
-│   ├── test_documents_api.py         # 9 tests: /documents/parse endpoints & validation
-│   ├── test_embedding.py             # 8 tests: BGE-M3 FP16, CPU fallback, numerical consistency
-│   ├── test_indexing_api.py          # 5 tests: /documents/index, /search/vector, delete
-│   ├── test_ocr_pipeline.py          # 9 tests: OCR detection, layout, 2-column, routing
-│   └── test_vector_store.py          # 5 tests: Qdrant collection, upsert, filter, delete
+│   ├── test_bm25.py                  # BM25 indexing, persistence, Vietnamese tokenization & deletion
+│   ├── test_chunking.py              # Intelligent chunking & table header preservation
+│   ├── test_document_parser.py       # Native PDF, DOCX, XLSX parsing
+│   ├── test_documents_api.py         # /documents/parse endpoints & validation
+│   ├── test_embedding.py             # BGE-M3 FP16, CPU fallback, numerical consistency
+│   ├── test_hybrid_search.py         # RRF fusion, deduplication & /search/hybrid API
+│   ├── test_indexing_api.py          # /documents/index, /search/vector, delete
+│   ├── test_ocr_pipeline.py          # OCR detection, layout, 2-column, routing
+│   ├── test_reranker.py              # Cross-Encoder reranking, GPU lock & OOM recovery
+│   └── test_vector_store.py          # Qdrant collection, upsert, filter, delete
 ├── .env.example                      # Configuration template
 ├── .gitignore                        # Git exclusions (caches, virtual environments, large binaries)
 ├── README.md                         # Project documentation
@@ -257,10 +291,23 @@ Copy-Item .env.example .env
 | `QDRANT_PORT` | `6333` | REST API port for Qdrant |
 | `QDRANT_COLLECTION` | `"vietnamese_documents"` | Target Qdrant collection name |
 | `QDRANT_STORAGE_DIR` | `"./qdrant_storage"` | Directory for Qdrant persistent storage |
+| `BM25_STORAGE_PATH` | `"data/bm25_index.json"` | Persistent JSON path for synchronized BM25 corpus index |
+| `BM25_K1` | `1.5` | BM25 term-frequency saturation parameter |
+| `BM25_B` | `0.75` | BM25 document-length normalization parameter |
+| `RRF_K` | `60` | Reciprocal Rank Fusion rank smoothing constant |
+| `RRF_WEIGHT_DENSE` | `1.0` | Weight applied to dense retrieval ranks in RRF |
+| `RRF_WEIGHT_SPARSE` | `1.0` | Weight applied to BM25 sparse retrieval ranks in RRF |
+| `HYBRID_CANDIDATE_LIMIT` | `20` | Default per-retriever candidate pool before fusion |
+| `RERANKER_MODEL` | `"BAAI/bge-reranker-v2-m3"` | Hugging Face Cross-Encoder model identifier |
+| `RERANKER_DEVICE` | `"auto"` | Hardware device (`"cuda"`, `"cpu"`, or `"auto"`) |
+| `RERANKER_BATCH_SIZE` | `8` | Inference batch size for Cross-Encoder pairs |
+| `RERANKER_MAX_LENGTH` | `512` | Maximum tokenized pair sequence length |
+| `RERANKER_USE_FP16` | `True` | Enable FP16 half-precision for Cross-Encoder on GPU |
+| `RERANKER_SNAPSHOT_PATH` | `null` | Optional local path to pre-downloaded reranker snapshot |
 
 ### Model Download & Caching
 
-The BGE-M3 model weights (\~2.27 GB) are automatically fetched from Hugging Face on initial run and cached into your default cache directory (`~/.cache/huggingface/hub`). If operating in an offline environment, set `LOCAL_SNAPSHOT_PATH` to the absolute path of the directory containing `config.json` and `pytorch_model.bin`.
+Both `BAAI/bge-m3` (\~2.27 GB) and `BAAI/bge-reranker-v2-m3` are automatically fetched from Hugging Face on initial run and cached in `~/.cache/huggingface/hub`. In offline environments, set `LOCAL_SNAPSHOT_PATH` (for BGE-M3) and `RERANKER_SNAPSHOT_PATH` (for the reranker) to the respective local snapshot directories.
 
 ---
 
@@ -422,7 +469,7 @@ curl.exe -X POST "http://127.0.0.1:8000/documents/parse?enable_ocr=true" `
 
 ### 3. `POST /documents/index`
 
-Parses the document, applies intelligent chunking, computes dense embeddings using BGE-M3 (FP16), and upserts vectors into Qdrant. Re-indexing the same `document_id` automatically removes previous points to prevent duplicate indexing.
+Parses the document, applies intelligent chunking, computes dense embeddings using BGE-M3 (FP16), upserts vectors into Qdrant, and updates the synchronized BM25 sparse index (`data/bm25_index.json`). Re-indexing the same `document_id` automatically replaces previous entries in both indices.
 
 - **Content-Type**: `multipart/form-data`
 - **Form Parameters**:
@@ -457,7 +504,7 @@ curl.exe -X POST "http://127.0.0.1:8000/documents/index" `
 
 ---
 
-### 4. `POST /search/vector`
+### 4. `POST /search/vector` *(Dense Search Baseline)*
 
 Performs cosine semantic vector search across all indexed chunks in Qdrant.
 
@@ -502,9 +549,77 @@ curl.exe -X POST "http://127.0.0.1:8000/search/vector" `
 
 ---
 
-### 5. `DELETE /documents/{document_id}`
+### 5. `POST /search/hybrid`
 
-Deletes all points and indexed vector payloads associated with the given `document_id` from Qdrant.
+Executes hybrid retrieval combining BGE-M3 dense vector search and BM25 sparse keyword search via Reciprocal Rank Fusion (RRF), deduplicates candidates by `chunk_id`, and optionally reranks the fused pool using `BAAI/bge-reranker-v2-m3`.
+
+- **Content-Type**: `application/json`
+- **Body Fields**:
+  - `query` *(string, required)*: Natural language or keyword search query
+  - `top_k` *(int, default* `5`*)*: Final number of ranked results to return (`1..100`)
+  - `candidate_limit` *(int, default* `20`*)*: Number of candidates retrieved from each branch before fusion (`2..200`)
+  - `document_id` *(string, optional)*: Filter candidates to a specific document
+  - `enable_reranking` *(bool, default* `true`*)*: Enable `BAAI/bge-reranker-v2-m3` Cross-Encoder reranking
+  - `rrf_k` *(int, optional, default* `60`*)*: RRF smoothing constant (`1..200`)
+  - `dense_weight` *(float, optional, default* `1.0`*)*: Dense rank weight in RRF
+  - `sparse_weight` *(float, optional, default* `1.0`*)*: BM25 sparse rank weight in RRF
+  - `score_threshold` *(float, optional)*: Minimum final `score` threshold
+
+**Example Request:**
+
+```powershell
+curl.exe -X POST "http://127.0.0.1:8000/search/hybrid" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "query": "Mã số thuế và tổng tiền thanh toán hóa đơn VAT",
+    "top_k": 5,
+    "candidate_limit": 20,
+    "document_id": null,
+    "enable_reranking": true
+  }'
+```
+
+**Example Response (HTTP 200):**
+
+```json
+{
+  "query": "Mã số thuế và tổng tiền thanh toán hóa đơn VAT",
+  "total_results": 5,
+  "dense_candidates_count": 20,
+  "sparse_candidates_count": 20,
+  "fused_candidates_count": 31,
+  "rerank_applied": true,
+  "search_time_ms": 313.80,
+  "results": [
+    {
+      "chunk_id": "doc_hoa_don_vat_chunk_0001",
+      "document_id": "doc_hoa_don_vat",
+      "filename": "pdf_scan_01_hoa_don_vat.pdf",
+      "page": 1,
+      "content_type": "paragraph",
+      "text": "HÓA ĐƠN GIÁ TRỊ GIA TĂNG ... Mã số thuế: 0312345678 ...",
+      "score": 0.9412,
+      "rrf_score": 0.0325,
+      "dense_rank": 2,
+      "dense_score": 0.6541,
+      "sparse_rank": 1,
+      "sparse_score": 14.8205,
+      "rerank_score": 0.9412,
+      "metadata": {
+        "chunk_index": 1
+      }
+    }
+  ]
+}
+```
+
+**Response Schema Notes**: Each `HybridSearchResultItem` exposes `rrf_score`, `rerank_score` (`null` when `enable_reranking=false`), `dense_rank`, `dense_score`, `sparse_rank`, and `sparse_score`, while `score` reflects the final ranking score (`rerank_score` if reranked, otherwise `rrf_score`).
+
+---
+
+### 6. `DELETE /documents/{document_id}`
+
+Deletes all points and indexed payloads associated with the given `document_id` from both Qdrant and the synchronized BM25 index.
 
 **Example Request:**
 
@@ -621,6 +736,31 @@ The benchmark runner in `scripts/evaluate_search.py` includes an expanded 16-que
 
 ---
 
+### 4. Hybrid Retrieval & Reranking Benchmark (Milestone 04)
+
+Evaluated using the 16 Vietnamese benchmark queries over the 10 synthetic documents (105 chunks), with `K=5`, `candidate_limit=20`, and `rrf_k=60`:
+
+| Method | Recall@5 | Precision@5 | MRR@5 | nDCG@5 | Top-1 Accuracy | Top-3 Accuracy | Avg Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| BM25 | 48.44% | 31.25% | 0.6719 | 0.5160 | 68.75% | 75.00% | 0.8 ms |
+| Dense | 58.59% | 41.25% | 0.6979 | 0.5883 | 62.50% | 87.50% | 50.0 ms |
+| Hybrid RRF | 56.77% | 37.50% | 0.7937 | 0.6015 | 75.00% | 87.50% | 53.7 ms |
+| Hybrid + Reranker | 58.85% | 41.25% | 0.8750 | 0.6476 | 93.75% | 93.75% | 320.2 ms |
+
+#### Latency Percentiles & Combined GPU Footprint
+
+- **Latency (p50 / p95)**: BM25 (`0.7 ms` / `1.5 ms`), Dense (`51.0 ms` / `67.6 ms`), Hybrid RRF (`54.1 ms` / `68.8 ms`), Hybrid + Reranker (`313.8 ms` / `375.1 ms`).
+- **Measured Retrieval Gain**: Adding Cross-Encoder reranking on top of Hybrid RRF improved **Top-1 accuracy from 62.50% (Dense) to 93.75% (Hybrid + Reranker)** and **MRR@5 from 0.6979 to 0.8750**, resolving exact-identifier and financial-figure ambiguities across documents.
+- **Combined RTX 3050 6GB VRAM Footprint** (`BAAI/bge-m3` FP16 + `BAAI/bge-reranker-v2-m3` FP16 co-resident): `2,174.2 MB` active allocated (`2,219.3 MB` peak allocated), `3,168.0 MB` reserved (`4,152.0 MB` peak reserved) out of `6,143.5 MB` total VRAM, serialized via `_GPU_INFERENCE_LOCK`.
+- **Remaining OCR-Induced Failure (`Q08`)**: None of the four configurations placed the expected document at Top-1 for `Q08` (`pdf_scan_02_bien_ban_nghiem_thu.pdf`), because upstream scanned-page OCR errors distort key query terms (e.g., `"Tiêu chun k thut"` instead of `"tiêu chuẩn kỹ thuật"`).
+
+> [!NOTE] 📌
+> Benchmark Environment Disclosure: The M04 four-way evaluation was executed against Qdrant in `embedded_in_memory` mode (`scripts/evaluate_retrieval_m04.py`) while the Docker Qdrant container was offline; reported latencies exclude Docker network transport overhead.
+
+*References:* `data/hybrid_retrieval_report.md`, `data/hybrid_retrieval_report.json`
+
+---
+
 ## 13. Testing
 
 The repository maintains automated test suites across parser units, OCR vision processing, chunking logic, embedding resilience, and API integration.
@@ -652,7 +792,19 @@ pytest -v tests/test_vector_store.py
 
 # 6. Indexing & Vector Search API (Milestone 03)
 pytest -v tests/test_indexing_api.py
+
+# 7. BM25 Sparse Retrieval & Persistence (Milestone 04)
+pytest -v tests/test_bm25.py
+
+# 8. Cross-Encoder Reranking & OOM Recovery (Milestone 04)
+pytest -v tests/test_reranker.py
+
+# 9. Hybrid Search Fusion & API (Milestone 04)
+pytest -v tests/test_hybrid_search.py
 ```
+
+> [!NOTE]
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`.
 
 ---
 
@@ -660,7 +812,8 @@ pytest -v tests/test_indexing_api.py
 
 1. **CPU OCR Inference Latency**: Due to PaddlePaddle wheel availability on Windows with Python 3.13, OCR currently runs in CPU inference mode, requiring \~61.4s per page for full-resolution scanned PDFs. GPU acceleration for PaddlePaddle is currently supported on Linux with compatible CUDA releases; performance on dedicated GPU configurations remains to be benchmarked in production environments.
 2. **Complex Merged Tables**: Single-level tabular grids are mapped to row/column arrays. Multi-level headers and merged cells (`rowspan`/`colspan`) in scanned image documents undergo simplified linear reconstruction.
-3. **Dense-Only Vector Retrieval**: Pure dense vector search using BAAI/bge-m3 handles conceptual semantics well, but exact alphanumeric search (e.g., specific invoice codes, tax IDs, or project identifiers) can be diluted. Milestone 04 directly resolves this via sparse BM25 indexing and Reciprocal Rank Fusion.
+3. **Upstream OCR Noise Impact on Retrieval**: Character-level recognition errors on scanned documents (such as degraded Vietnamese diacritics in `pdf_scan_02_bien_ban_nghiem_thu.pdf`) reduce both lexical BM25 matching and Cross-Encoder precision, as observed on `Q08` in the M04 benchmark.
+4. **Reranker Latency & Evaluation Scope**: Cross-Encoder reranking adds \~266 ms per query over RRF-only search (`320.2 ms` vs `53.7 ms` avg on RTX 3050 6GB; set `enable_reranking: false` when lower latency is preferred). Benchmark results reflect 16 queries over 10 synthetic documents (`embedded_in_memory` Qdrant mode) and should be re-validated on target production corpora.
 
 ---
 
@@ -685,11 +838,12 @@ pytest -v tests/test_indexing_api.py
   - Persistent Qdrant vector database integration with upsert, deduplication, search, and delete
   - Hardware VRAM benchmarking on NVIDIA RTX 3050 6GB Laptop GPU
 
-- [ ] **Milestone 04: Hybrid Retrieval & Cross-Encoder Reranking**
+- [x] **Milestone 04: Hybrid Retrieval & Cross-Encoder Reranking**
 
-  - Sparse lexical indexing with BM25 (e.g., `rank-bm25` or Qdrant sparse vectors)
-  - Hybrid search fusion via Reciprocal Rank Fusion (RRF)
-  - Cross-Encoder reranking (`bge-reranker-v2-m3`) for high-precision Top-K reordering
+  - Sparse lexical indexing with `PositiveBM25Okapi`, Vietnamese NFC tokenization, and atomic JSON persistence
+  - Reciprocal Rank Fusion (RRF) with chunk-level deduplication combining dense and sparse retrieval
+  - Cross-Encoder reranking (`BAAI/bge-reranker-v2-m3`) with FP16 CUDA acceleration, OOM recovery, and CPU fallback
+  - `POST /search/hybrid` API endpoint and synchronized BM25 index updates on document indexing and deletion
 
 - [ ] **Milestone 05: Agentic RAG Pipeline with LangGraph & Multi-Hop Reasoning**
 
