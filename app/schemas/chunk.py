@@ -101,17 +101,26 @@ class HybridSearchRequest(BaseModel):
 
     query: str = Field(..., description="Natural language search query", min_length=1)
     top_k: int = Field(default=5, description="Final number of ranked results to return", ge=1, le=100)
-    candidate_limit: int = Field(
-        default=20,
-        description="Number of candidates retrieved from dense and sparse before fusion/reranking",
+    candidate_limit: Optional[int] = Field(
+        default=None,
+        description=(
+            "Number of candidates retrieved from dense and sparse before fusion/reranking "
+            "(default: HYBRID_CANDIDATE_LIMIT setting)"
+        ),
         ge=2,
         le=200,
     )
     document_id: Optional[str] = Field(default=None, description="Optional document_id filter")
     enable_reranking: bool = Field(default=True, description="Enable Cross-Encoder reranking")
-    rrf_k: Optional[int] = Field(default=60, description="Reciprocal Rank Fusion constant k", ge=1, le=200)
-    dense_weight: Optional[float] = Field(default=1.0, description="Weight for Dense retrieval in RRF", ge=0.0)
-    sparse_weight: Optional[float] = Field(default=1.0, description="Weight for Sparse (BM25) retrieval in RRF", ge=0.0)
+    rrf_k: Optional[int] = Field(
+        default=None, description="Reciprocal Rank Fusion constant k (default: RRF_K setting)", ge=1, le=200
+    )
+    dense_weight: Optional[float] = Field(
+        default=None, description="Weight for Dense retrieval in RRF (default: RRF_WEIGHT_DENSE setting)", ge=0.0
+    )
+    sparse_weight: Optional[float] = Field(
+        default=None, description="Weight for Sparse (BM25) retrieval in RRF (default: RRF_WEIGHT_SPARSE setting)", ge=0.0
+    )
     score_threshold: Optional[float] = Field(
         default=None,
         description="Minimum score threshold for final results",

@@ -10,10 +10,9 @@ Generates:
 
 import datetime
 import json
-import os
 from pathlib import Path
 import docx
-from docx.shared import Inches, Pt, RGBColor
+from docx.shared import Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 import openpyxl

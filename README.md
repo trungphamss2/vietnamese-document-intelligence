@@ -49,7 +49,8 @@ This repository provides an end-to-end, modular pipeline that:
 - **Cross-Encoder Reranking**: Integrates `BAAI/bge-reranker-v2-m3` for query-document relevance scoring, with FP16 half-precision on CUDA, shared GPU inference locking (`_GPU_INFERENCE_LOCK`), dynamic batch-halving OOM recovery, and automatic CPU fallback.
 - **LangGraph Agentic RAG & Multi-Hop Routing**: Stateful `StateGraph` orchestration classifying `simple` vs `multi_hop` queries, decomposing complex questions without splitting simple ones, calling M04 Hybrid Search via a `StructuredTool`, deduplicating chunks across sub-queries, enforcing bounded iterations/tool budgets, and verifying source citations (`filename`, `page`, `chunk_id`).
 - **Prompt-Injection-Hardened Grounded Generation**: Configurable OpenAI-compatible & local vLLM LLM client (`httpx`) wrapping document chunks in untrusted XML delimiters, refusing unsupported claims with explicit `insufficient_evidence` responses, and omitting private chain-of-thought.
-- **Asynchronous REST API**: Asynchronous FastAPI endpoints with chunked streaming upload validation (20 MB ceiling), typed Pydantic v2 schemas, and standard HTTP error codes (400, 413, 415, 422, 500, 502, 504).
+- **Non-Blocking REST API**: FastAPI endpoints whose blocking work (OCR, embedding, reranking, LLM calls) runs in worker threads so the event loop stays responsive, chunked streaming upload validation (20 MB ceiling) on every upload route, typed Pydantic v2 schemas, and standard HTTP error codes (400, 401, 413, 415, 422, 500, 502, 504).
+- **Optional API-Key Authentication**: set `API_KEY` to require an `X-API-Key` header on every route except `/health`; constant-time comparison, configurable CORS (`CORS_ALLOW_ORIGINS`), and a startup warning when auth is disabled.
 
 ---
 
@@ -155,16 +156,19 @@ flowchart TD
 vietnamese-document-intelligence/
 ├── app/
 │   ├── api/
+│   │   ├── security.py               # Optional X-API-Key authentication dependency
+│   │   ├── uploads.py                # Shared chunked upload reader (size limit, empty-file check)
 │   │   ├── routes/
 │   │   │   ├── __init__.py
-│   │   │   ├── documents.py          # POST /documents/parse, POST /documents/parse-async
+│   │   │   ├── documents.py          # POST /documents/parse
 │   │   │   ├── indexing.py           # POST /documents/index, /search/vector, /search/hybrid, DELETE /documents/{id}
 │   │   │   └── rag.py                # POST /rag/query (Milestone 05 Agentic RAG)
 │   │   └── __init__.py
 │   ├── core/
 │   │   ├── __init__.py
 │   │   ├── config.py                 # Pydantic Settings & environment variables
-│   │   └── exceptions.py             # Custom domain exceptions & HTTP error mappings
+│   │   ├── exceptions.py             # Custom domain exceptions & HTTP error mappings
+│   │   └── hf_cache.py               # Offline lookup of complete cached Hugging Face model snapshots
 │   ├── schemas/
 │   │   ├── __init__.py
 │   │   ├── chunk.py                  # TextChunk, SearchRequest/Response, HybridSearchRequest/Response
@@ -222,6 +226,7 @@ vietnamese-document-intelligence/
 │   ├── test_indexing_api.py          # /documents/index, /search/vector, delete
 │   ├── test_ocr_pipeline.py          # OCR detection, layout, 2-column, routing
 │   ├── test_reranker.py              # Cross-Encoder reranking, GPU lock & OOM recovery
+│   ├── test_regressions_audit.py     # Regression tests for the code-audit fixes (chunking, layout, delete, config, thread safety)
 │   └── test_vector_store.py          # Qdrant collection, upsert, filter, delete
 ├── .env.example                      # Configuration template
 ├── .gitignore                        # Git exclusions (caches, virtual environments, large binaries)
@@ -295,13 +300,11 @@ Copy-Item .env.example .env
 | `PROJECT_NAME` | `"Vietnamese Document Intelligence & RAG Platform"` | Application title in Swagger UI |
 | `VERSION` | `"0.1.0"` | Current API version |
 | `ENVIRONMENT` | `"development"` | Runtime mode (`development`, `staging`, `production`) |
-| `DEBUG` | `False` | Verbose debug logging |
 | `MAX_FILE_SIZE_BYTES` | `20971520` | Upload file ceiling in bytes (20 MB) |
 | `OCR_ENABLED` | `True` | Enable OCR for scanned pages without text layers |
 | `OCR_LANG` | `"vi"` | PaddleOCR recognition language |
 | `OCR_USE_GPU` | `True` | Allow OCR engine to leverage CUDA if available |
 | `OCR_DPI` | `150` | DPI rendering for PDF scanned pages |
-| `OCR_CONFIDENCE_THRESHOLD` | `0.5` | Minimum confidence score for recognized text blocks |
 | `CHUNK_SIZE` | `512` | Target chunk size in characters |
 | `CHUNK_OVERLAP` | `64` | Overlap between adjacent text chunks in characters |
 | `MIN_CHUNK_SIZE` | `30` | Discard chunks smaller than this threshold |
@@ -312,15 +315,14 @@ Copy-Item .env.example .env
 | `EMBEDDING_MAX_SEQ_LENGTH` | `512` | Maximum sequence length for BGE-M3 tokenizer |
 | `EMBEDDING_DIM` | `1024` | Dense vector dimension produced by BGE-M3 |
 | `EMBEDDING_USE_FP16` | `True` | Enable FP16 half-precision on GPU |
-| `LOCAL_SNAPSHOT_PATH` | `null` | Optional local path to pre-downloaded BGE-M3 snapshot |
+| `LOCAL_SNAPSHOT_PATH` | `null` | Optional local path to a pre-downloaded BGE-M3 snapshot (when unset, a complete snapshot in the Hugging Face cache is auto-detected) |
 | `QDRANT_HOST` | `"localhost"` | Hostname of the Qdrant service |
 | `QDRANT_PORT` | `6333` | REST API port for Qdrant |
 | `QDRANT_COLLECTION` | `"vietnamese_documents"` | Target Qdrant collection name |
-| `QDRANT_STORAGE_DIR` | `"./qdrant_storage"` | Directory for Qdrant persistent storage |
-| `BM25_STORAGE_PATH` | `"data/bm25_index.json"` | Persistent JSON path for synchronized BM25 corpus index |
+| `BM25_STORAGE_PATH` | `<project>/data/bm25_index.json` | Persistent JSON path for synchronized BM25 corpus index |
 | `BM25_K1` | `1.5` | BM25 term-frequency saturation parameter |
 | `BM25_B` | `0.75` | BM25 document-length normalization parameter |
-| `RRF_K` | `60` | Reciprocal Rank Fusion rank smoothing constant |
+| `RRF_K` | `60` | Reciprocal Rank Fusion rank smoothing constant (used when the request omits `rrf_k`) |
 | `RRF_WEIGHT_DENSE` | `1.0` | Weight applied to dense retrieval ranks in RRF |
 | `RRF_WEIGHT_SPARSE` | `1.0` | Weight applied to BM25 sparse retrieval ranks in RRF |
 | `HYBRID_CANDIDATE_LIMIT` | `20` | Default per-retriever candidate pool before fusion |
@@ -330,9 +332,10 @@ Copy-Item .env.example .env
 | `RERANKER_MAX_LENGTH` | `512` | Maximum tokenized pair sequence length |
 | `RERANKER_USE_FP16` | `True` | Enable FP16 half-precision for Cross-Encoder on GPU |
 | `RERANKER_SNAPSHOT_PATH` | `null` | Optional local path to pre-downloaded reranker snapshot |
-| `LLM_PROVIDER` | `"openai_compatible"` | Configured LLM provider identifier |
 | `LLM_BASE_URL` | `"https://api.openai.com/v1"` | OpenAI-compatible or local vLLM base URL |
 | `LLM_API_KEY` | `null` | API key from environment (optional for local vLLM endpoints) |
+| `API_KEY` | `null` | When set, clients must send it in the `X-API-Key` header (`/health` stays public) |
+| `CORS_ALLOW_ORIGINS` | `["*"]` | Allowed CORS origins (credentials are never allowed) |
 | `LLM_MODEL` | `"gpt-4o-mini"` | Target Vietnamese-capable LLM model name |
 | `LLM_TEMPERATURE` | `0.0` | Sampling temperature for deterministic grounded generation |
 | `LLM_MAX_TOKENS` | `1024` | Maximum completion token limit |
@@ -358,7 +361,6 @@ Credentials are never hardcoded; configure your `.env` before calling `POST /rag
   ```
 - **Local vLLM Deployment** (no API key required on `localhost`/`127.0.0.1` unless enforced by your server):
   ```ini
-  LLM_PROVIDER="vllm"
   LLM_BASE_URL="http://127.0.0.1:8001/v1"
   LLM_API_KEY=""
   LLM_MODEL="Qwen/Qwen2.5-7B-Instruct"
@@ -434,6 +436,8 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
 ## 10. API Documentation
 
+> **Authentication**: when `API_KEY` is set in `.env`, every endpoint below except `GET /health` requires the header `X-API-Key: <your key>` and returns `401` otherwise. With `API_KEY` unset the API is open (development default).
+
 ### 1. `GET /health`
 
 Verifies operational health and active environment status.
@@ -498,9 +502,14 @@ curl.exe -X POST "http://127.0.0.1:8000/documents/parse?enable_ocr=true" `
       "sheet_name": null,
       "text": "QUY CHẾ NỘI BỘ DOANH NGHIỆP VÀ CHÍNH SÁCH ĐÃI NGỘ",
       "table_data": null,
+      "source": "native",
+      "confidence": null,
+      "bbox": null,
+      "layout_type": "heading",
+      "words": null,
       "metadata": {
-        "layout_type": "heading",
-        "char_count": 50
+        "char_count": 50,
+        "style": "Title"
       }
     },
     {
@@ -514,8 +523,12 @@ curl.exe -X POST "http://127.0.0.1:8000/documents/parse?enable_ocr=true" `
         ["Level 1", "25,000,000 VND", "10%"],
         ["Level 2", "40,000,000 VND", "15%"]
       ],
+      "source": "native",
+      "confidence": null,
+      "bbox": null,
+      "layout_type": "table",
+      "words": null,
       "metadata": {
-        "layout_type": "table",
         "row_count": 3,
         "col_count": 3
       }
@@ -533,10 +546,10 @@ Parses the document, applies intelligent chunking, computes dense embeddings usi
 - **Content-Type**: `multipart/form-data`
 - **Form Parameters**:
   - `file`: Binary file (`.pdf`, `.docx`, `.xlsx`)
-  - `document_id` *(Optional)*: Custom document identifier
+  - `document_id` *(Optional)*: Custom document identifier. If omitted, it is derived from the filename and a SHA-256 of the file content, so re-uploading identical bytes replaces the same document, while an edited file becomes a new document (pass the old `document_id` explicitly to replace it)
   - `enable_ocr` *(Optional, default* `true`*)*: Enable OCR for scanned pages
-  - `chunk_size` *(Optional)*: Override default chunk character size
-  - `chunk_overlap` *(Optional)*: Override default overlap
+  - `chunk_size` *(Optional, `>= 50`)*: Override default chunk character size (HTTP 422 when invalid)
+  - `chunk_overlap` *(Optional, `>= 0`)*: Override default overlap (`0` disables overlap)
 
 **Example Request:**
 
@@ -594,7 +607,7 @@ curl.exe -X POST "http://127.0.0.1:8000/search/vector" `
   "search_time_ms": 32.84,
   "results": [
     {
-      "chunk_id": "doc_hop_dong_01_chunk_0007",
+      "chunk_id": "3f6c1a52-8d4e-4b7a-9c21-5e0b7d9a4f13",
       "document_id": "doc_hop_dong_01",
       "filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
       "score": 0.6289,
@@ -651,7 +664,7 @@ curl.exe -X POST "http://127.0.0.1:8000/search/hybrid" `
   "search_time_ms": 313.80,
   "results": [
     {
-      "chunk_id": "doc_hoa_don_vat_chunk_0001",
+      "chunk_id": "a91d27c4-60b3-4e58-8f0a-2c7e41d5b869",
       "document_id": "doc_hoa_don_vat",
       "filename": "pdf_scan_01_hoa_don_vat.pdf",
       "page": 1,
@@ -710,7 +723,7 @@ curl.exe -X POST "http://127.0.0.1:8000/rag/query" `
   "answer": "Theo Quy chế nội bộ, mức lương cơ bản cho Level 2 là 40,000,000 VND với thưởng dự án 15%. Trong Đề xuất dự án RAG, ngân sách nâng cấp máy chủ GPU được đề xuất là 120,000,000 VND.",
   "citations": [
     {
-      "chunk_id": "doc_quy_che_chunk_0003",
+      "chunk_id": "7be04f3d-1a95-42c6-b3d8-90f6e5a2c471",
       "document_id": "doc_quy_che",
       "filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
       "page": null,
@@ -719,7 +732,7 @@ curl.exe -X POST "http://127.0.0.1:8000/rag/query" `
       "excerpt": "| Level 2 | 40,000,000 VND | 15% |"
     },
     {
-      "chunk_id": "doc_de_xuat_rag_chunk_0005",
+      "chunk_id": "c2850e7a-4f1d-4936-a6b0-3d98f17e0b25",
       "document_id": "doc_de_xuat_rag",
       "filename": "docx_02_de_xuat_du_an_rag.docx",
       "page": null,
@@ -802,6 +815,8 @@ python scripts/validate_demo_dataset.py
 
 ## 12. Evaluation & Benchmark Results
 
+> **Note**: the OCR (section 1), semantic search (section 3) and hybrid retrieval (section 4) figures were re-measured on 2026-12-03 with the current code (after the code-audit fixes) against Docker Qdrant on an RTX 3050 6GB Laptop GPU. The VRAM/latency grid (section 2) was not re-run and still reflects the Milestone 03 measurements.
+
 ### 1. Vietnamese OCR Benchmark (Milestone 02)
 
 Evaluated against synthetic scanned documents with character-level and word-level ground truth using Levenshtein distance:
@@ -809,13 +824,13 @@ Evaluated against synthetic scanned documents with character-level and word-leve
 | Metric | Result | Target / Standard | Interpretation |
 | --- | --- | --- | --- |
 | **OCR Pipeline Success Rate** | **100.0%** (2/2 scanned PDFs) | 100.0% | Pipeline stability (all pages routed & processed without crashing) |
-| **Average Confidence Score** | **0.9813** |  | Model certainty across detected text lines |
-| **Character Error Rate (CER)** | **17.47%** |  | Objective character-level recognition error |
-| **Word Error Rate (WER)** | **57.79%** |  | Word-level recognition error (analyzed below) |
-| **Average Latency per Page** | **61.36s** (CPU inference) | Informational | CPU execution time on Windows Python 3.13 |
+| **Average Confidence Score** | **0.9804** |  | Model certainty across detected text lines |
+| **Character Error Rate (CER)** | **65.83%** |  | Objective character-level error against the ground-truth text, which also penalises reading-order differences (analyzed below) |
+| **Word Error Rate (WER)** | **94.24%** |  | Word-level error against the ground-truth text (analyzed below) |
+| **Average Latency per Page** | **60.39s** (CPU inference) | Informational | CPU execution time on Windows Python 3.13 |
 
 > [!IMPORTANT] 📌
-> Interpretation of Pipeline Success vs. Recognition Accuracy: The 100% pipeline success rate indicates that all scanned pages were processed without runtime failures, not perfect recognition accuracy. Actual OCR quality is reflected by CER (17.47%) and WER (57.79%). The higher WER is partly attributed to word-boundary errors in scanned tables and numerical content.
+> Interpretation of Pipeline Success vs. Recognition Accuracy: The 100% pipeline success rate indicates that all scanned pages were processed without runtime failures, not perfect recognition accuracy. Per document the re-run (2026-12-03) gives CER 76.6% / WER 107.6% for `pdf_scan_01_hoa_don_vat.pdf` and CER 54.4% / WER 84.4% for `pdf_scan_02_bien_ban_nghiem_thu.pdf` (lower-cased, whitespace-normalised). The character count of the OCR output is close to the ground truth (1,263 vs 1,281 and 1,682 vs 1,821), so most of the error is **reading order and table flattening**, not missed text: the layout heuristics emit header, table and footer blocks in a different order from the ground-truth text, and tables are rendered as Markdown rows. The earlier figure of CER 17.47% / WER 57.79% (2026-11-20) predates the later layout changes; the unmodified Milestone 05 code reproduces the lower accuracy on the same files (CER 74.95% / WER 102.34%), and the code-audit reading-order fix improves the second document (CER 68.6% to 54.4%). Improving reading order on invoice-style pages is open work (see Known Limitations).
 
 *Reference:* `data/evaluation_report.json`
 
@@ -854,18 +869,18 @@ Benchmarked on **NVIDIA GeForce RTX 3050 6GB Laptop GPU** (CUDA 12.4, Driver 577
 
 ### 3. Semantic Search Retrieval Benchmark (Milestone 03)
 
-Evaluated across the 10 pre-indexed synthetic demo documents (105 chunks in Qdrant) using domain-specific Vietnamese queries. The verified benchmark execution recorded in `data/semantic_search_report.json` yielded the following metrics:
+Evaluated across the 10 pre-indexed synthetic demo documents (101 chunks in Qdrant) using domain-specific Vietnamese queries. The 16-query benchmark execution (re-run on 2026-12-03 after the code-audit fixes) recorded in `data/semantic_search_report.json` yielded the following metrics:
 
-| Retrieval Metric | Verified Result (8-Query Baseline) | Target Threshold | Status |
+| Retrieval Metric | Verified Result (16 Queries) | Target Threshold | Status |
 | --- | --- | --- | --- |
-| **Top-1 Retrieval Accuracy** | **75.0%** (6/8 queries) |  | Analyzed below |
-| **Top-3 Retrieval Accuracy** | **100.0%** (8/8 queries) |  | **PASS** |
-| **Average Top-1 Similarity Score** | **0.6183** |  | **PASS** |
-| **Average Search Latency** | **56.73 ms** |  | **PASS** |
+| **Top-1 Retrieval Accuracy** | **68.75%** (11/16 queries) |  | Analyzed below |
+| **Top-3 Retrieval Accuracy** | **93.75%** (15/16 queries) |  | Analyzed below |
+| **Average Top-1 Similarity Score** | **0.6172** |  | **PASS** |
+| **Average Search Latency** | **42.63 ms** |  | **PASS** |
 
-*Analysis of Retrieval Gaps*: Pure dense cosine similarity occasionally cross-retrieves semantically related documents (e.g., retrieving a scanned VAT invoice when searching for revenue details in a financial report). This confirms the necessity of **Milestone 04 (Hybrid Search with BM25 and Cross-Encoder Reranking)** to achieve $\ge 90\%$ Top-1 precision on domain numbers and exact identifiers.
+*Analysis of Retrieval Gaps*: Pure dense cosine similarity cross-retrieves semantically related documents. Top-1 misses are `Q04` (financial-risk query answered by the AI proposal DOCX), `Q07` (handover minutes query answered by the budget XLSX, the only Top-3 miss), `Q12`, `Q13`, and `Q16`. This confirms the necessity of **Milestone 04 (Hybrid Search with BM25 and Cross-Encoder Reranking)**, which reaches 93.75% Top-1 on the same 16 queries (see below).
 
-The benchmark runner in `scripts/evaluate_search.py` includes an expanded 16-query test suite covering 100% of all 10 synthetic documents (DOC-01 to DOC-10), designed for upcoming evaluation runs. Results are reported strictly from verified runs on disk without extrapolation.
+The benchmark runner in `scripts/evaluate_search.py` covers all 10 synthetic documents (DOC-01 to DOC-10) with 16 queries. Results are reported strictly from verified runs on disk without extrapolation.
 
 *Reference:* `data/semantic_search_report.md`
 
@@ -873,24 +888,24 @@ The benchmark runner in `scripts/evaluate_search.py` includes an expanded 16-que
 
 ### 4. Hybrid Retrieval & Reranking Benchmark (Milestone 04)
 
-Evaluated using the 16 Vietnamese benchmark queries over the 10 synthetic documents (105 chunks), with `K=5`, `candidate_limit=20`, and `rrf_k=60`:
+Evaluated using the 16 Vietnamese benchmark queries over the 10 synthetic documents (101 chunks), with `K=5`, `candidate_limit=20`, and `rrf_k=60`:
 
 | Method | Recall@5 | Precision@5 | MRR@5 | nDCG@5 | Top-1 Accuracy | Top-3 Accuracy | Avg Latency |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| BM25 | 48.44% | 31.25% | 0.6719 | 0.5160 | 68.75% | 75.00% | 0.8 ms |
-| Dense | 58.59% | 41.25% | 0.6979 | 0.5883 | 62.50% | 87.50% | 50.0 ms |
-| Hybrid RRF | 56.77% | 37.50% | 0.7937 | 0.6015 | 75.00% | 87.50% | 53.7 ms |
-| Hybrid + Reranker | 58.85% | 41.25% | 0.8750 | 0.6476 | 93.75% | 93.75% | 320.2 ms |
+| BM25 | 48.44% | 31.25% | 0.6719 | 0.5145 | 68.75% | 75.00% | 0.4 ms |
+| Dense | 58.59% | 41.25% | 0.6979 | 0.5883 | 68.75% | 93.75% | 49.8 ms |
+| Hybrid RRF | 56.77% | 37.50% | 0.7969 | 0.6024 | 75.00% | 87.50% | 50.0 ms |
+| Hybrid + Reranker | 58.85% | 41.25% | 0.8750 | 0.6476 | 93.75% | 93.75% | 295.0 ms |
 
 #### Latency Percentiles & Combined GPU Footprint
 
-- **Latency (p50 / p95)**: BM25 (`0.7 ms` / `1.5 ms`), Dense (`51.0 ms` / `67.6 ms`), Hybrid RRF (`54.1 ms` / `68.8 ms`), Hybrid + Reranker (`313.8 ms` / `375.1 ms`).
-- **Measured Retrieval Gain**: Adding Cross-Encoder reranking on top of Hybrid RRF improved **Top-1 accuracy from 62.50% (Dense) to 93.75% (Hybrid + Reranker)** and **MRR@5 from 0.6979 to 0.8750**, resolving exact-identifier and financial-figure ambiguities across documents.
+- **Latency (p50 / p95)**: BM25 (`0.3 ms` / `0.6 ms`), Dense (`45.6 ms` / `68.4 ms`), Hybrid RRF (`51.1 ms` / `60.2 ms`), Hybrid + Reranker (`280.9 ms` / `363.0 ms`).
+- **Measured Retrieval Gain**: Adding Cross-Encoder reranking on top of Hybrid RRF improved **Top-1 accuracy from 68.75% (Dense) to 93.75% (Hybrid + Reranker)** and **MRR@5 from 0.6979 to 0.8750**, resolving exact-identifier and financial-figure ambiguities across documents.
 - **Combined RTX 3050 6GB VRAM Footprint** (`BAAI/bge-m3` FP16 + `BAAI/bge-reranker-v2-m3` FP16 co-resident): `2,174.2 MB` active allocated (`2,219.3 MB` peak allocated), `3,168.0 MB` reserved (`4,152.0 MB` peak reserved) out of `6,143.5 MB` total VRAM, serialized via `_GPU_INFERENCE_LOCK`.
-- **Remaining OCR-Induced Failure (`Q08`)**: None of the four configurations placed the expected document at Top-1 for `Q08` (`pdf_scan_02_bien_ban_nghiem_thu.pdf`), because upstream scanned-page OCR errors distort key query terms (e.g., `"Tiêu chun k thut"` instead of `"tiêu chuẩn kỹ thuật"`).
+- **Remaining OCR-Induced Failure (`Q08`)**: BM25, Hybrid RRF, and Hybrid + Reranker all miss `pdf_scan_02_bien_ban_nghiem_thu.pdf` at Top-1 for `Q08` (only Dense gets it), because upstream scanned-page OCR errors distort key query terms (e.g., `"Tiêu chun k thut"` instead of `"tiêu chuẩn kỹ thuật"`).
 
 > [!NOTE] 📌
-> Benchmark Environment Disclosure: The M04 four-way evaluation was executed against Qdrant in `embedded_in_memory` mode (`scripts/evaluate_retrieval_m04.py`) while the Docker Qdrant container was offline; reported latencies exclude Docker network transport overhead.
+> Benchmark Environment Disclosure: the M04 four-way evaluation was re-run on 2026-12-03 against the Docker Qdrant container (`docker_localhost_6333`, collection `vietnamese_documents_m04_eval`), so latencies include local network transport. The earlier run used `embedded_in_memory` Qdrant. Chunk-index ground truth for `Q07`/`Q08` was re-labelled by content after the OCR reading-order fix changed `pdf_scan_02` from 16 to 12 chunks.
 
 *References:* `data/hybrid_retrieval_report.md`, `data/hybrid_retrieval_report.json`
 
@@ -939,20 +954,27 @@ pytest -v tests/test_hybrid_search.py
 
 # 10. Agentic RAG Workflow & API (Milestone 05)
 pytest -v tests/test_agentic_rag.py
+
+# 11. Code-audit regression tests
+pytest -v tests/test_regressions_audit.py
 ```
 
 > [!NOTE]
-> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **81 passed** across all 11 test modules with Qdrant running on `localhost:6333`.
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **148 passed** across all 12 test modules with Qdrant running on `localhost:6333`.
 
 ---
 
 ## 14. Known Limitations
 
-1. **CPU OCR Inference Latency**: Due to PaddlePaddle wheel availability on Windows with Python 3.13, OCR currently runs in CPU inference mode, requiring \~61.4s per page for full-resolution scanned PDFs. GPU acceleration for PaddlePaddle is currently supported on Linux with compatible CUDA releases; performance on dedicated GPU configurations remains to be benchmarked in production environments.
+1. **CPU OCR Inference Latency**: Due to PaddlePaddle wheel availability on Windows with Python 3.13, OCR currently runs in CPU inference mode, requiring \~60.4s per page for full-resolution scanned PDFs. GPU acceleration for PaddlePaddle is currently supported on Linux with compatible CUDA releases; performance on dedicated GPU configurations remains to be benchmarked in production environments.
 2. **Complex Merged Tables**: Single-level tabular grids are mapped to row/column arrays. Multi-level headers and merged cells (`rowspan`/`colspan`) in scanned image documents undergo simplified linear reconstruction.
 3. **Upstream OCR Noise Impact on Retrieval**: Character-level recognition errors on scanned documents (such as degraded Vietnamese diacritics in `pdf_scan_02_bien_ban_nghiem_thu.pdf`) reduce both lexical BM25 matching and Cross-Encoder precision, as observed on `Q08` in the M04 benchmark.
-4. **Reranker Latency & Evaluation Scope**: Cross-Encoder reranking adds \~266 ms per query over RRF-only search (`320.2 ms` vs `53.7 ms` avg on RTX 3050 6GB; set `enable_reranking: false` when lower latency is preferred). Benchmark results reflect 16 queries over 10 synthetic documents (`embedded_in_memory` Qdrant mode) and should be re-validated on target production corpora.
-5. **External LLM Dependency & Pending End-to-End RAG Eval**: `POST /rag/query` requires an active OpenAI-compatible API key (`LLM_API_KEY`) or local vLLM server (`LLM_BASE_URL`). Milestone 05 correctness is verified via deterministic mocked LangGraph and API tests; quantitative end-to-end generation quality benchmarking (RAGAS / TruLens) and contextual compression are deferred to Milestone 06.
+4. **Reranker Latency & Evaluation Scope**: Cross-Encoder reranking adds \~245 ms per query over RRF-only search (`295.0 ms` vs `50.0 ms` avg on RTX 3050 6GB; set `enable_reranking: false` when lower latency is preferred). Benchmark results reflect 16 queries over 10 synthetic documents (Docker Qdrant) and should be re-validated on target production corpora.
+5. **Native-PDF tables are not reconstructed**: only the OCR path rebuilds tables and 2-column reading order. Digital PDF pages are extracted as one text block per page, so tables inside native PDFs reach the chunker as flowing text and do not get table-aware chunking (DOCX and XLSX tables do).
+6. **Layout heuristics**: heading, table and 2-column detection for OCR pages is geometric/regex based (e.g. a 2-cell row is a table only when one cell is short), and was validated on synthetic lines and 2 scanned documents, not on a broad corpus.
+7. **Authentication is opt-in**: set `API_KEY` to require an `X-API-Key` header on every route except `/health`; when it is unset the API is open (a warning is logged at startup) and `CORS_ALLOW_ORIGINS` defaults to `["*"]`. Set both before exposing the service, since `/rag/query` spends the configured LLM key and `DELETE /documents/{id}` removes data.
+8. **External LLM Dependency & Pending End-to-End RAG Eval**: `POST /rag/query` requires an active OpenAI-compatible API key (`LLM_API_KEY`) or local vLLM server (`LLM_BASE_URL`). Milestone 05 correctness is verified via deterministic mocked LangGraph and API tests; quantitative end-to-end generation quality benchmarking (RAGAS / TruLens) and contextual compression are deferred to Milestone 06.
+9. **OCR Reading Order on Invoice-Style Scans**: the layout heuristics can place a page's blocks in a different order from the visual reading order (for example the header/seller block after the line-item table in `pdf_scan_01_hoa_don_vat.pdf`). This inflates CER/WER against ground truth (65.83% / 94.24% overall on the demo scans) and splits related content across chunks, although retrieval benchmarks still reach 93.75% Top-1 with reranking.
 
 ---
 

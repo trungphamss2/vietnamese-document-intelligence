@@ -1,8 +1,12 @@
 """Application configuration module using Pydantic Settings."""
 
-from typing import Optional, Set
+from pathlib import Path
+from typing import List, Optional, Set
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Project root (the folder that contains app/, data/ and .cache/), so defaults work on any machine
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -15,7 +19,12 @@ class Settings(BaseSettings):
         "(PDF, DOCX, XLSX)."
     )
     ENVIRONMENT: str = "development"
-    DEBUG: bool = False
+
+    # API security. Leave API_KEY empty to disable authentication (local development);
+    # when set, clients must send it in the X-API-Key header (/health stays public).
+    API_KEY: Optional[str] = None
+    # Browser origins allowed by CORS (JSON list in .env, e.g. ["https://app.example.com"])
+    CORS_ALLOW_ORIGINS: List[str] = ["*"]
 
     # Document upload & processing limits (20 MB default)
     MAX_FILE_SIZE_BYTES: int = 20 * 1024 * 1024
@@ -30,9 +39,8 @@ class Settings(BaseSettings):
     OCR_DPI: int = 150
     OCR_USE_ORIENTATION_CLASSIFY: bool = True
     OCR_USE_UNWARPING: bool = False
-    OCR_CONFIDENCE_THRESHOLD: float = 0.5
-    PADDLE_CACHE_DIR: str = "D:/rag/vietnamese-document-intelligence/.cache/paddlex"
-    PADDLE_HOME_DIR: str = "D:/rag/vietnamese-document-intelligence/.cache/paddle"
+    PADDLE_CACHE_DIR: str = str(_PROJECT_ROOT / ".cache" / "paddlex")
+    PADDLE_HOME_DIR: str = str(_PROJECT_ROOT / ".cache" / "paddle")
 
     # Text Chunking Configuration (Milestone 03)
     CHUNK_SIZE: int = 512
@@ -47,21 +55,16 @@ class Settings(BaseSettings):
     EMBEDDING_MAX_SEQ_LENGTH: int = 512
     EMBEDDING_DIM: int = 1024
     EMBEDDING_USE_FP16: bool = True
-    HF_CACHE_DIR: str = "D:/rag/vietnamese-document-intelligence/.cache/hf"
-    LOCAL_SNAPSHOT_PATH: Optional[str] = (
-        "C:/Users/trung/.cache/huggingface/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181"
-    )
-
+    # Optional explicit snapshot folder; when unset, a complete snapshot in the Hugging Face cache is auto-detected
+    LOCAL_SNAPSHOT_PATH: Optional[str] = None
 
     # Qdrant Vector Database Configuration (Milestone 03)
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
-    QDRANT_GRPC_PORT: int = 6334
     QDRANT_COLLECTION: str = "vietnamese_documents"
-    QDRANT_STORAGE_DIR: str = "D:/rag/qdrant_storage"
 
     # BM25 Sparse Retrieval Configuration (Milestone 04)
-    BM25_STORAGE_PATH: str = "data/bm25_index.json"
+    BM25_STORAGE_PATH: str = str(_PROJECT_ROOT / "data" / "bm25_index.json")
     BM25_K1: float = 1.5
     BM25_B: float = 0.75
 
@@ -80,7 +83,6 @@ class Settings(BaseSettings):
     RERANKER_SNAPSHOT_PATH: Optional[str] = None
 
     # Agentic RAG & LLM Configuration (Milestone 05)
-    LLM_PROVIDER: str = "openai_compatible"
     LLM_BASE_URL: str = "https://api.openai.com/v1"
     LLM_API_KEY: Optional[str] = None
     LLM_MODEL: str = "gpt-4o-mini"

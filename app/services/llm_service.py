@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import threading
 import time
 from typing import Any, Dict, List, Optional, Protocol
 from urllib.parse import urlparse
@@ -197,11 +198,14 @@ class OpenAICompatibleLLMClient:
 
 
 _LLM_SINGLETON: Optional[OpenAICompatibleLLMClient] = None
+_LLM_LOCK = threading.Lock()
 
 
 def get_llm_client() -> OpenAICompatibleLLMClient:
     """Dependency provider returning configured OpenAI-compatible LLM client."""
     global _LLM_SINGLETON
     if _LLM_SINGLETON is None:
-        _LLM_SINGLETON = OpenAICompatibleLLMClient()
+        with _LLM_LOCK:
+            if _LLM_SINGLETON is None:
+                _LLM_SINGLETON = OpenAICompatibleLLMClient()
     return _LLM_SINGLETON

@@ -3,7 +3,6 @@
 import json
 import logging
 import math
-import os
 import re
 import threading
 import unicodedata
@@ -88,12 +87,6 @@ class BM25Service:
                     cls._instance = cls()
         return cls._instance
 
-    @classmethod
-    def reset_instance(cls) -> None:
-        """Reset singleton instance (useful for testing)."""
-        with _BM25_LOCK:
-            cls._instance = None
-
     def _rebuild_bm25(self) -> None:
         """Rebuild the in-memory BM25Okapi model from current chunks."""
         self.chunk_ids = list(self.chunks.keys())
@@ -116,12 +109,23 @@ class BM25Service:
         try:
             with open(self.storage_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, list):
-                self.chunks = {c["chunk_id"]: c for c in data if "chunk_id" in c}
-                self._rebuild_bm25()
-                logger.info("Loaded %d BM25 chunks from %s.", len(self.chunks), self.storage_path)
+            if not isinstance(data, list):
+                raise ValueError("BM25 index file must contain a JSON list of chunks")
+            self.chunks = {c["chunk_id"]: c for c in data if "chunk_id" in c}
+            self._rebuild_bm25()
+            logger.info("Loaded %d BM25 chunks from %s.", len(self.chunks), self.storage_path)
         except Exception as e:
-            logger.warning("Failed to load BM25 index from %s: %s", self.storage_path, e)
+            # Keep the unreadable file: the next save would otherwise overwrite it and lose the old index
+            backup_path = self.storage_path.with_suffix(".corrupt")
+            logger.error(
+                "Failed to load BM25 index from %s (%s); preserving it as %s and starting empty.",
+                self.storage_path, e, backup_path,
+            )
+            self.chunks = {}
+            try:
+                self.storage_path.replace(backup_path)
+            except OSError as move_err:
+                logger.error("Could not preserve corrupt BM25 index: %s", move_err)
 
     def _save_index(self) -> None:
         """Persist index to disk atomically."""
@@ -131,8 +135,7 @@ class BM25Service:
             chunk_list = list(self.chunks.values())
             with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump(chunk_list, f, ensure_ascii=False, indent=2)
-            if tmp_path.exists():
-                tmp_path.replace(self.storage_path)
+            tmp_path.replace(self.storage_path)
             logger.info("Saved %d BM25 chunks to %s.", len(chunk_list), self.storage_path)
         except Exception as e:
             logger.error("Failed to save BM25 index to %s: %s", self.storage_path, e)
@@ -203,7 +206,7 @@ class BM25Service:
 
         Returns ranked list of candidate chunks with raw BM25 scores.
         """
-        if not query or not query.strip() or self.bm25 is None or not self.chunk_ids:
+        if not query or not query.strip():
             return []
 
         tokens = tokenize_vietnamese_bm25(query)
@@ -211,6 +214,9 @@ class BM25Service:
             return []
 
         with _BM25_LOCK:
+            # Checked under the lock: a concurrent index/delete may rebuild (or empty) the model
+            if self.bm25 is None or not self.chunk_ids:
+                return []
             scores = self.bm25.get_scores(tokens)
 
             scored_items = []
@@ -233,7 +239,7 @@ class BM25Service:
             top_items = scored_items[:limit]
 
             results = []
-            for rank, (score, c) in enumerate(top_items, start=1):
+            for score, c in top_items:
                 results.append({
                     "chunk_id": c["chunk_id"],
                     "document_id": c["document_id"],
@@ -243,14 +249,9 @@ class BM25Service:
                     "content_type": c.get("content_type", "paragraph"),
                     "text": c["text"],
                     "score": float(score),
-                    "rank": rank,
                     "metadata": c.get("metadata", {}),
                 })
             return results
-
-    def get_chunk(self, chunk_id: str) -> Optional[Dict[str, Any]]:
-        """Retrieve raw chunk metadata by chunk_id."""
-        return self.chunks.get(chunk_id)
 
     @property
     def total_chunks(self) -> int:

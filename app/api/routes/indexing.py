@@ -2,8 +2,9 @@
 
 import time
 from typing import Optional
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
+from app.api.uploads import read_upload_limited
 from app.core.config import settings
 from app.core.exceptions import (
     BM25Error,
@@ -11,7 +12,6 @@ from app.core.exceptions import (
     DocumentParserException,
     EmptyFileError,
     EncryptedDocumentError,
-    FileSizeExceededError,
     HybridSearchError,
     OCREngineError,
     RerankerError,
@@ -53,7 +53,7 @@ def get_document_parser() -> DocumentParser:
         "and stores vectors and payloads into Qdrant collection."
     ),
 )
-async def index_document(
+def index_document(
     file: UploadFile = File(..., description="Document file (PDF, DOCX, XLSX)"),
     document_id: Optional[str] = Form(
         default=None,
@@ -65,10 +65,12 @@ async def index_document(
     ),
     chunk_size: Optional[int] = Form(
         default=None,
+        ge=50,
         description="Target chunk size in characters (default from config)",
     ),
     chunk_overlap: Optional[int] = Form(
         default=None,
+        ge=0,
         description="Overlap size between chunks (default from config)",
     ),
     parser: DocumentParser = Depends(get_document_parser),
@@ -85,20 +87,8 @@ async def index_document(
             detail="Filename cannot be empty.",
         )
 
-    # 1. Read document content
-    content = await file.read()
-    if len(content) == 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Uploaded file '{file.filename}' is empty (0 bytes).",
-        )
-
-    if len(content) > settings.MAX_FILE_SIZE_BYTES:
-        max_mb = settings.MAX_FILE_SIZE_BYTES / (1024 * 1024)
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File size exceeds maximum limit of {max_mb:.0f} MB.",
-        )
+    # 1. Read document content in chunks (413 when too large, 400 when empty)
+    content = read_upload_limited(file)
 
     # 2. Parse document via DocumentParser (Milestone 01-02 pipeline)
     try:
@@ -112,8 +102,6 @@ async def index_document(
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=exc.message)
     except EmptyFileError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.message)
-    except FileSizeExceededError as exc:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=exc.message)
     except EncryptedDocumentError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.message)
     except CorruptedDocumentError as exc:
@@ -125,15 +113,12 @@ async def index_document(
 
     # 3. Intelligent chunking
     config = ChunkingConfig(
-        chunk_size=chunk_size or settings.CHUNK_SIZE,
-        chunk_overlap=chunk_overlap or settings.CHUNK_OVERLAP,
+        chunk_size=settings.CHUNK_SIZE if chunk_size is None else chunk_size,
+        chunk_overlap=settings.CHUNK_OVERLAP if chunk_overlap is None else chunk_overlap,
         min_chunk_size=settings.MIN_CHUNK_SIZE,
     )
     chunker = IntelligentTextChunker(config=config)
-    doc_id = document_id or IntelligentTextChunker.generate_document_id(
-        filename=file.filename,
-        content_hash_seed=str(len(content)),
-    )
+    doc_id = document_id or IntelligentTextChunker.document_id_from_content(file.filename, content)
     chunks = chunker.chunk_document(document=parsed_doc, document_id=doc_id)
 
     if not chunks:
@@ -180,7 +165,7 @@ async def index_document(
     summary="Perform semantic vector search against indexed document chunks",
     description="Embeds natural language query using BGE-M3 and searches Qdrant for top matching chunks.",
 )
-async def search_vector(
+def search_vector(
     request: SearchRequest,
     embedder: EmbeddingService = Depends(get_embedding_service),
     vector_store: QdrantVectorStore = Depends(get_vector_store),
@@ -221,7 +206,7 @@ async def search_vector(
         "via Reciprocal Rank Fusion (RRF), optionally reranking candidates with BAAI/bge-reranker-v2-m3."
     ),
 )
-async def search_hybrid(
+def search_hybrid(
     request: HybridSearchRequest,
     hybrid_service: HybridSearchService = Depends(get_hybrid_search_service),
 ) -> HybridSearchResponse:
@@ -248,7 +233,7 @@ async def search_hybrid(
     summary="Delete all indexed vectors and metadata for a document",
     description="Removes all points associated with the specified document_id from Qdrant and BM25 index.",
 )
-async def delete_document(
+def delete_document(
     document_id: str,
     vector_store: QdrantVectorStore = Depends(get_vector_store),
     bm25_service: BM25Service = Depends(get_bm25_service),

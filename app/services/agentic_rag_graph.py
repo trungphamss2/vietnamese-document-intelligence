@@ -7,7 +7,7 @@ from langchain_core.tools import StructuredTool
 from langgraph.graph import END, START, StateGraph
 
 from app.core.config import settings
-from app.core.exceptions import LLMClientError
+from app.core.exceptions import AgenticRAGError, LLMClientError
 from app.services.llm_service import BaseLLMClient, extract_json_object
 
 logger = logging.getLogger(__name__)
@@ -232,6 +232,8 @@ def build_agentic_rag_graph(
             return {"pending_queries": []}
 
         iterations += 1
+        failures: List[Exception] = []
+        successful_calls = 0
         for sub_q in pending:
             if tool_calls >= max_tool_calls:
                 logger.warning("Reached max_tool_calls=%d; stopping additional retrieval calls.", max_tool_calls)
@@ -251,6 +253,7 @@ def build_agentic_rag_graph(
                         "enable_reranking": state["enable_reranking"],
                     }
                 )
+                successful_calls += 1
                 if isinstance(chunks, list):
                     for chunk in chunks:
                         if isinstance(chunk, dict):
@@ -259,6 +262,12 @@ def build_agentic_rag_graph(
                             raw_results.append(item)
             except Exception as exc:
                 logger.warning("Hybrid search tool call failed for sub_query=%r: %s", sub_q, exc)
+                failures.append(exc)
+
+        # Every call failed and nothing was retrieved earlier: that is an infrastructure error, not
+        # "no evidence". Report it instead of pretending the documents contain no answer.
+        if failures and successful_calls == 0 and not raw_results:
+            raise AgenticRAGError(f"Hybrid retrieval failed: {failures[0]}") from failures[0]
 
         return {
             "pending_queries": [],

@@ -8,7 +8,6 @@ import datetime
 import io
 from pathlib import Path
 from typing import Any, List, Optional
-import zipfile
 
 import docx
 from docx.oxml.table import CT_Tbl
@@ -16,14 +15,10 @@ from docx.oxml.text.paragraph import CT_P
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 import openpyxl
-import openpyxl.utils.exceptions
-import pymupdf
 
 from app.core.exceptions import (
     CorruptedDocumentError,
-    DocumentParserException,
     EmptyFileError,
-    EncryptedDocumentError,
     UnsupportedFileTypeError,
 )
 from app.schemas.document import (
@@ -126,12 +121,7 @@ class DocumentParser:
         """
         try:
             doc = docx.Document(io.BytesIO(content))
-        except (
-            docx.opc.exceptions.PackageNotFoundError,
-            zipfile.BadZipFile,
-            KeyError,
-            Exception,
-        ) as exc:
+        except Exception as exc:  # python-docx raises several unrelated types for corrupt packages
             raise CorruptedDocumentError(
                 f"Failed to read DOCX document '{filename}': {str(exc)}"
             ) from exc
@@ -148,13 +138,16 @@ class DocumentParser:
                     text = paragraph.text.replace("\xa0", " ").strip()
                     if text:
                         paragraph_count += 1
+                        style_name = (paragraph.style.name if paragraph.style is not None else "") or ""
+                        is_heading = style_name == "Title" or style_name.startswith("Heading")
                         segment = DocumentSegment(
                             segment_id=len(segments) + 1,
                             segment_type=SegmentType.TEXT,
                             page=None,
                             text=text,
                             table_data=None,
-                            metadata={"char_count": len(text)},
+                            layout_type="heading" if is_heading else "paragraph",
+                            metadata={"char_count": len(text), "style": style_name},
                         )
                         segments.append(segment)
 
@@ -174,6 +167,7 @@ class DocumentParser:
                         page=None,
                         text=table_text,
                         table_data=table_rows,
+                        layout_type="table",
                         metadata={
                             "row_count": len(table_rows),
                             "col_count": len(table_rows[0]) if table_rows else 0,
@@ -225,12 +219,7 @@ class DocumentParser:
                 data_only=True,
                 read_only=False,
             )
-        except (
-            openpyxl.utils.exceptions.InvalidFileException,
-            zipfile.BadZipFile,
-            KeyError,
-            Exception,
-        ) as exc:
+        except Exception as exc:  # openpyxl raises several unrelated types for corrupt workbooks
             raise CorruptedDocumentError(
                 f"Failed to read XLSX document '{filename}': {str(exc)}"
             ) from exc

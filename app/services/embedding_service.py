@@ -4,17 +4,21 @@ import gc
 import logging
 import os
 import threading
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+import time
+from typing import Dict, List, Optional
 import numpy as np
 
 from app.core.config import settings
 from app.core.exceptions import EmbeddingEngineError
+from app.core.hf_cache import find_local_snapshot
 
 logger = logging.getLogger(__name__)
 
 # Global concurrency lock across threads to prevent OCR & Embedding VRAM contention on GPU
 _GPU_INFERENCE_LOCK = threading.Lock()
+_INSTANCE_LOCK = threading.Lock()
+# Minimum delay between two attempts to move the model back to the GPU after a CPU fallback
+_GPU_RECOVERY_COOLDOWN_SECONDS = 60.0
 
 
 class EmbeddingService:
@@ -33,6 +37,8 @@ class EmbeddingService:
     def __init__(self) -> None:
         self.model = None
         self.device = "cpu"
+        self._target_device = "cpu"  # device the model should run on when healthy (set at load time)
+        self._last_gpu_restore_attempt = float("-inf")
         self.dimension = settings.EMBEDDING_DIM
         self._initialize_model()
 
@@ -40,28 +46,21 @@ class EmbeddingService:
     def get_instance(cls) -> "EmbeddingService":
         """Get or create singleton instance."""
         if cls._instance is None:
-            cls._instance = cls()
+            with _INSTANCE_LOCK:
+                if cls._instance is None:
+                    cls._instance = cls()
         return cls._instance
 
     def _resolve_model_path(self) -> str:
-        """Resolve model path: prioritize verified local snapshot if present, else model id."""
+        """Resolve model path: configured snapshot, else a complete cached snapshot, else the model id."""
         if settings.LOCAL_SNAPSHOT_PATH and os.path.exists(settings.LOCAL_SNAPSHOT_PATH):
-            logger.info("Using local BAAI/bge-m3 snapshot from: %s", settings.LOCAL_SNAPSHOT_PATH)
+            logger.info("Using configured local snapshot: %s", settings.LOCAL_SNAPSHOT_PATH)
             return settings.LOCAL_SNAPSHOT_PATH
-        
-        # Check standard default hub cache
-        default_hub = (
-            Path.home()
-            / ".cache"
-            / "huggingface"
-            / "hub"
-            / "models--BAAI--bge-m3"
-            / "snapshots"
-            / "5617a9f61b028005a4858fdac845db406aefb181"
-        )
-        if default_hub.exists():
-            logger.info("Auto-detected local Hugging Face snapshot: %s", default_hub)
-            return str(default_hub)
+
+        cached = find_local_snapshot(settings.EMBEDDING_MODEL)
+        if cached:
+            logger.info("Auto-detected local Hugging Face snapshot: %s", cached)
+            return cached
 
         return settings.EMBEDDING_MODEL
 
@@ -80,6 +79,7 @@ class EmbeddingService:
                 target_device = "cuda" if torch.cuda.is_available() else "cpu"
 
             self.device = target_device
+            self._target_device = target_device
             model_target = self._resolve_model_path()
             logger.info("Initializing embedding model '%s' on %s", model_target, self.device)
 
@@ -156,6 +156,8 @@ class EmbeddingService:
         current_bs = initial_batch_size
         import torch
 
+        self._recover_gpu_if_needed()
+
         while current_bs >= 1:
             try:
                 with _GPU_INFERENCE_LOCK:
@@ -206,18 +208,22 @@ class EmbeddingService:
                     torch.cuda.empty_cache()
                 gc.collect()
 
-                # Temporarily move to CPU float32
-                self.model.to("cpu")
-                self.model.float()
-                self.device = "cpu"
+                try:
+                    # Temporarily move to CPU float32
+                    self.model.to("cpu")
+                    self.model.float()
+                    self.device = "cpu"
 
-                embeddings = self.model.encode(
-                    texts,
-                    batch_size=2,
-                    show_progress_bar=False,
-                    normalize_embeddings=True,
-                    convert_to_numpy=True,
-                )
+                    embeddings = self.model.encode(
+                        texts,
+                        batch_size=2,
+                        show_progress_bar=False,
+                        normalize_embeddings=True,
+                        convert_to_numpy=True,
+                    )
+                finally:
+                    # The fallback is a one-off: give the GPU back so later requests are fast again
+                    self._restore_gpu()
 
             if isinstance(embeddings, np.ndarray):
                 if len(embeddings.shape) == 1:
@@ -231,6 +237,42 @@ class EmbeddingService:
 
         except Exception as cpu_err:
             raise EmbeddingEngineError(f"Embedding failed even on CPU fallback: {str(cpu_err)}") from cpu_err
+
+    def _restore_gpu(self) -> None:
+        """Move the model back to its original GPU (FP16 if configured). Caller must hold the GPU lock.
+
+        On failure (e.g. memory still taken by another model) the model stays on the CPU, which is
+        slower but correct; ``_recover_gpu_if_needed`` retries later.
+        """
+        import torch
+
+        self._last_gpu_restore_attempt = time.monotonic()
+        if self._target_device != "cuda" or not torch.cuda.is_available():
+            return
+        try:
+            self.model.to("cuda")
+            if settings.EMBEDDING_USE_FP16:
+                self.model.half()
+            self.device = "cuda"
+            logger.info("Embedding model restored to GPU after CPU fallback.")
+        except Exception as exc:
+            logger.warning("Could not move embedding model back to GPU (%s); staying on CPU for now.", exc)
+            try:
+                self.model.to("cpu")  # a failed move can leave weights split across devices
+                self.model.float()
+            except Exception:
+                logger.exception("Could not return embedding model to CPU after a failed GPU restore.")
+            self.device = "cpu"
+
+    def _recover_gpu_if_needed(self) -> None:
+        """Retry moving a CPU-stranded model back to the GPU, at most once per cooldown period."""
+        if self.device != "cpu" or self._target_device != "cuda":
+            return
+        if time.monotonic() - self._last_gpu_restore_attempt < _GPU_RECOVERY_COOLDOWN_SECONDS:
+            return
+        with _GPU_INFERENCE_LOCK:
+            if self.device == "cpu":  # another thread may have recovered it meanwhile
+                self._restore_gpu()
 
     def _validate_vectors(self, vectors: List[List[float]]) -> None:
         """Validate output vectors: dimension 1024, no NaNs, no Infs."""

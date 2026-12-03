@@ -8,25 +8,25 @@ class RAGQueryRequest(BaseModel):
     """Request schema for Agentic RAG question answering."""
 
     query: str = Field(..., min_length=1, description="User question in Vietnamese or English")
-    top_k: int = Field(
-        default=5,
+    top_k: Optional[int] = Field(
+        default=None,
         ge=1,
         le=20,
-        description="Maximum chunks fetched per retrieval sub-query",
+        description="Maximum chunks fetched per retrieval sub-query (default: RAG_DEFAULT_TOP_K setting)",
     )
-    candidate_limit: int = Field(
-        default=20,
+    candidate_limit: Optional[int] = Field(
+        default=None,
         ge=2,
         le=100,
-        description="Candidate pool per retriever branch before fusion/reranking",
+        description="Candidate pool per retriever branch before fusion/reranking (default: RAG_CANDIDATE_LIMIT setting)",
     )
     document_id: Optional[str] = Field(
         default=None,
         description="Optional document_id filter restricting retrieval to a single document",
     )
-    enable_reranking: bool = Field(
-        default=True,
-        description="Enable Cross-Encoder reranking during hybrid retrieval",
+    enable_reranking: Optional[bool] = Field(
+        default=None,
+        description="Enable Cross-Encoder reranking during hybrid retrieval (default: RAG_ENABLE_RERANKING setting)",
     )
     max_iterations: Optional[int] = Field(
         default=None,

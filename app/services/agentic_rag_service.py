@@ -2,6 +2,7 @@
 
 import logging
 import time
+from functools import lru_cache
 from typing import Optional
 
 from app.core.config import settings
@@ -65,9 +66,11 @@ class AgenticRAGService:
         initial_state: AgenticRAGState = {
             "original_query": clean_query,
             "document_id": request.document_id,
-            "top_k": request.top_k,
-            "candidate_limit": request.candidate_limit,
-            "enable_reranking": request.enable_reranking,
+            "top_k": request.top_k or settings.RAG_DEFAULT_TOP_K,
+            "candidate_limit": request.candidate_limit or settings.RAG_CANDIDATE_LIMIT,
+            "enable_reranking": (
+                settings.RAG_ENABLE_RERANKING if request.enable_reranking is None else request.enable_reranking
+            ),
             "max_iterations": max_iterations,
             "max_tool_calls": settings.RAG_MAX_TOOL_CALLS,
             "max_sub_queries": settings.RAG_MAX_SUB_QUERIES,
@@ -129,6 +132,7 @@ class AgenticRAGService:
         )
 
 
+@lru_cache(maxsize=1)
 def get_agentic_rag_service() -> AgenticRAGService:
-    """FastAPI dependency provider for AgenticRAGService."""
+    """FastAPI dependency provider: one shared service, so the compiled LangGraph is built only once."""
     return AgenticRAGService()

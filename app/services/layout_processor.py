@@ -10,6 +10,24 @@ import re
 from app.schemas.document import DocumentSegment, SegmentType
 from app.services.ocr_engine import OCRLine, OCRResult
 
+_UPPER_VI = "A-ZÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ"
+
+# Heading patterns are case-sensitive on purpose (ordinary sentences such as "Hợp đồng này có hiệu lực..."
+# must stay paragraphs). Only the article keyword of "Điều 1" / "Chương II" is matched case-insensitively.
+_HEADING_PATTERNS = (
+    re.compile(r"^(?i:ĐIỀU|CHƯƠNG|MỤC|PHẦN)\s+[0-9IVXLCDM]+\b"),
+    re.compile(rf"^[0-9]+\.\s+[{_UPPER_VI}]"),
+    re.compile(r"^(CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM|ĐỘC LẬP - TỰ DO - HẠNH PHÚC)"),
+    re.compile(r"^(HỢP ĐỒNG|BIÊN BẢN|BÁO CÁO|QUY CHẾ|ĐỀ XUẤT|BẢNG BÁO GIÁ|BẢN TIN)"),
+)
+_NUMBERED_HEADING = _HEADING_PATTERNS[1]
+_HEADING_MAX_CHARS = 80
+
+_COLUMN_MARGIN = 30  # px tolerance around the page centre when splitting two columns
+_TABLE_X_SEPARATION = 40  # px: cells of one table row start at clearly different x positions
+_TABLE_MIN_CELLS = 3  # a row with at least this many cells is always a table row
+_TABLE_SHORT_CELL_MAX_CHARS = 25  # a 2-cell row is a table only if one cell is short (label/value, amount...)
+
 
 class LayoutProcessor:
     """Processes OCR lines or raw text blocks into structured layout segments."""
@@ -140,14 +158,18 @@ class LayoutProcessor:
             return lines
 
         # Check for 2-column layout by inspecting x-coordinates
-        x_centers = [(line.bbox[0] + line.bbox[2]) / 2 for line in lines]
         min_x = min(line.bbox[0] for line in lines)
         max_x = max(line.bbox[2] for line in lines)
         mid_x = (min_x + max_x) / 2
 
         # A 2-column layout typically has clear left and right clusters
-        left_lines = [line for line in lines if line.bbox[2] <= mid_x + 30]
-        right_lines = [line for line in lines if line.bbox[0] >= mid_x - 30]
+        left_lines = [line for line in lines if line.bbox[2] <= mid_x + _COLUMN_MARGIN]
+        right_lines = [line for line in lines if line.bbox[0] >= mid_x - _COLUMN_MARGIN]
+
+        # Narrow lines centred on the gutter (e.g. a page number) fit both clusters: they belong to neither
+        in_both = {id(line) for line in left_lines} & {id(line) for line in right_lines}
+        left_lines = [line for line in left_lines if id(line) not in in_both]
+        right_lines = [line for line in right_lines if id(line) not in in_both]
 
         is_two_column = (
             len(left_lines) >= len(lines) * 0.25 and
@@ -156,15 +178,15 @@ class LayoutProcessor:
         )
 
         if is_two_column:
-            # Sort left column top-to-bottom, then right column top-to-bottom
+            column_ids = {id(line) for line in left_lines} | {id(line) for line in right_lines}
+            # Full-width lines (crossing or centred on the gutter) are headers above / footers below the columns
+            spanning = [line for line in lines if id(line) not in column_ids]
+            columns_top = min(line.bbox[1] for line in left_lines + right_lines)
+
+            header_sorted = sorted((l for l in spanning if l.bbox[1] < columns_top), key=lambda l: l.bbox[1])
+            footer_sorted = sorted((l for l in spanning if l.bbox[1] >= columns_top), key=lambda l: l.bbox[1])
             left_sorted = sorted(left_lines, key=lambda l: (l.bbox[1], l.bbox[0]))
             right_sorted = sorted(right_lines, key=lambda l: (l.bbox[1], l.bbox[0]))
-            # Full-width headers (lines crossing mid_x)
-            header_lines = [l for l in lines if l not in left_lines and l not in right_lines and l.bbox[1] < min(left_lines[0].bbox[1] if left_lines else 999, right_lines[0].bbox[1] if right_lines else 999)]
-            footer_lines = [l for l in lines if l not in left_lines and l not in right_lines and l not in header_lines]
-
-            header_sorted = sorted(header_lines, key=lambda l: l.bbox[1])
-            footer_sorted = sorted(footer_lines, key=lambda l: l.bbox[1])
             return header_sorted + left_sorted + right_sorted + footer_sorted
 
         # Standard single-column: sort primarily by y with tolerance for same line
@@ -218,23 +240,26 @@ class LayoutProcessor:
 
     @classmethod
     def _detect_table_line_indices(cls, lines: List[OCRLine]) -> set[int]:
-        """Identify line indices that belong to table structures based on horizontal coexistence."""
+        """Identify line indices that belong to table structures based on horizontal coexistence.
+
+        A line is a table cell when other lines share its row (vertical overlap, clearly different x)
+        and the row looks like a table: 3+ cells, or 2 cells where one is short (label/value pairs).
+        Two long text lines side by side are columns of prose, not a table.
+        """
         table_indices = set()
 
         for i, line_a in enumerate(lines):
             y_a_mid = (line_a.bbox[1] + line_a.bbox[3]) / 2
-            coexisting_count = 0
+            row = [line_a]
             for j, line_b in enumerate(lines):
-                if i != j:
-                    y_b_min = line_b.bbox[1]
-                    y_b_max = line_b.bbox[3]
-                    # Check if line_b overlaps vertically with line_a's midpoint
-                    if y_b_min <= y_a_mid <= y_b_max:
-                        # Ensure there is horizontal separation
-                        if abs(line_a.bbox[0] - line_b.bbox[0]) > 40:
-                            coexisting_count += 1
+                if i == j:
+                    continue
+                if line_b.bbox[1] <= y_a_mid <= line_b.bbox[3] and abs(line_a.bbox[0] - line_b.bbox[0]) > _TABLE_X_SEPARATION:
+                    row.append(line_b)
 
-            if coexisting_count >= 1:
+            if len(row) >= _TABLE_MIN_CELLS:
+                table_indices.add(i)
+            elif len(row) == 2 and min(len(l.text.strip()) for l in row) <= _TABLE_SHORT_CELL_MAX_CHARS:
                 table_indices.add(i)
 
         return table_indices
@@ -245,16 +270,13 @@ class LayoutProcessor:
         text = line.text.strip()
         length = len(text)
 
-        # Common Vietnamese heading patterns
-        heading_patterns = [
-            r"^(ĐIỀU|CHƯƠNG|MỤC|PHẦN)\s+[0-9IVXLCDM]+",
-            r"^[0-9]+\.\s+[A-ZÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ]",
-            r"^(CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM|ĐỘC LẬP - TỰ DO - HẠNH PHÚC)",
-            r"^(HỢP ĐỒNG|BIÊN BẢN|BÁO CÁO|QUY CHẾ|ĐỀ XUẤT|BẢNG BÁO GIÁ|BẢN TIN)",
-        ]
-
-        for pattern in heading_patterns:
-            if re.search(pattern, text, re.IGNORECASE):
+        if length <= _HEADING_MAX_CHARS:
+            for pattern in _HEADING_PATTERNS:
+                if not pattern.search(text):
+                    continue
+                # "3. Thanh toán trong 30 ngày." is a list item (ends like a sentence), not a heading
+                if pattern is _NUMBERED_HEADING and text[-1] in ".;,":
+                    continue
                 return "heading"
 
         # Uppercase heuristic for short texts

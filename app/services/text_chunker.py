@@ -10,6 +10,17 @@ from app.core.exceptions import ChunkingError
 from app.schemas.chunk import ChunkingConfig, TextChunk
 from app.schemas.document import DocumentParseResponse, DocumentSegment, SegmentType
 
+# Vietnamese sentence boundary: end punctuation (or newline) followed by whitespace
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[.?!…\n])\s+")
+_TOKENS_PER_WORD = 1.25
+
+
+def _words_to_tokens(word_count: int) -> int:
+    """Estimate token count from a whitespace-separated word count."""
+    if word_count <= 0:
+        return 0
+    return max(1, int(word_count * _TOKENS_PER_WORD) + 1)
+
 
 class IntelligentTextChunker:
     """Document-aware intelligent text chunker.
@@ -36,10 +47,7 @@ class IntelligentTextChunker:
     @staticmethod
     def estimate_tokens(text: str) -> int:
         """Estimate token count for Vietnamese text (~1.2 - 1.3 tokens per whitespace-separated word)."""
-        words = text.split()
-        if not words:
-            return 0
-        return max(1, int(len(words) * 1.25) + 1)
+        return _words_to_tokens(len(text.split()))
 
     @staticmethod
     def generate_document_id(filename: str, content_hash_seed: Optional[str] = None) -> str:
@@ -48,6 +56,11 @@ class IntelligentTextChunker:
             digest = hashlib.sha256(f"{filename}_{content_hash_seed}".encode("utf-8")).hexdigest()[:16]
             return f"doc_{digest}"
         return f"doc_{uuid.uuid4().hex[:16]}"
+
+    @classmethod
+    def document_id_from_content(cls, filename: str, content: bytes) -> str:
+        """Deterministic document id derived from the filename and a SHA-256 of the file bytes."""
+        return cls.generate_document_id(filename, hashlib.sha256(content).hexdigest())
 
     def chunk_document(
         self,
@@ -74,6 +87,36 @@ class IntelligentTextChunker:
         except Exception as e:
             raise ChunkingError(f"Failed to chunk document '{document.filename}': {str(e)}") from e
 
+    def _make_chunk(
+        self,
+        *,
+        text: str,
+        content_type: str,
+        index: int,
+        document_id: str,
+        filename: str,
+        page: Optional[int],
+        metadata: Dict[str, Any],
+        table_header: Optional[List[str]] = None,
+    ) -> TextChunk:
+        """Build a TextChunk with a fresh UUID and an estimated token count."""
+        return TextChunk(
+            chunk_id=str(uuid.uuid4()),
+            document_id=document_id,
+            filename=filename,
+            page=page,
+            chunk_index=index,
+            content_type=content_type,
+            text=text,
+            token_count=self.estimate_tokens(text),
+            table_header=table_header,
+            metadata=metadata,
+        )
+
+    def _exceeds_limits(self, text: str) -> bool:
+        """True when text is larger than the configured character or token ceiling."""
+        return len(text) > self.config.chunk_size or self.estimate_tokens(text) > self.config.max_tokens
+
     def chunk_segment(
         self,
         segment: DocumentSegment,
@@ -90,6 +133,7 @@ class IntelligentTextChunker:
             "sheet_name": segment.sheet_name,
             **segment.metadata,
         }
+        clean_text = segment.text.strip()
 
         # 1. Table or Sheet handling: Row-based splitting with preserved headers
         if segment.segment_type in (SegmentType.TABLE, SegmentType.SHEET) or segment.layout_type == "table":
@@ -103,9 +147,9 @@ class IntelligentTextChunker:
                     base_meta=base_meta,
                     start_index=start_index,
                 )
-            elif segment.text.strip():
+            if clean_text:
                 return self._chunk_plain_text(
-                    text=segment.text,
+                    text=clean_text,
                     content_type="table",
                     document_id=document_id,
                     filename=filename,
@@ -114,42 +158,12 @@ class IntelligentTextChunker:
                     start_index=start_index,
                 )
 
-        # 2. Heading handling: Keep as atomic standalone chunk when possible
-        if segment.layout_type == "heading":
-            clean_text = segment.text.strip()
-            if clean_text:
-                tokens = self.estimate_tokens(clean_text)
-                if len(clean_text) <= self.config.chunk_size and tokens <= self.config.max_tokens:
-                    chunk = TextChunk(
-                        chunk_id=str(uuid.uuid4()),
-                        document_id=document_id,
-                        filename=filename,
-                        page=segment.page,
-                        chunk_index=start_index,
-                        content_type="heading",
-                        text=clean_text,
-                        token_count=tokens,
-                        table_header=None,
-                        metadata=base_meta,
-                    )
-                    return [chunk]
-                else:
-                    return self._chunk_plain_text(
-                        text=clean_text,
-                        content_type="heading",
-                        document_id=document_id,
-                        filename=filename,
-                        page=segment.page,
-                        base_meta=base_meta,
-                        start_index=start_index,
-                    )
-
-        # 3. Regular Paragraph / Plain Text handling
-        clean_text = segment.text.strip()
+        # 2. Headings stay atomic when they fit (oversize ones fall through to plain splitting)
+        # 3. Regular paragraph / plain text
         if not clean_text:
             return []
 
-        content_type = segment.layout_type or "paragraph"
+        content_type = "heading" if segment.layout_type == "heading" else (segment.layout_type or "paragraph")
         return self._chunk_plain_text(
             text=clean_text,
             content_type=content_type,
@@ -177,33 +191,35 @@ class IntelligentTextChunker:
         raw_header = table_data[0]
         header_cols = [str(col).strip() if col is not None else "" for col in raw_header]
         headers = [h if h else f"Cột_{i+1}" for i, h in enumerate(header_cols)]
+        rows = table_data[1:]
 
-        rows = table_data[1:] if len(table_data) > 1 else []
-        if not rows:
-            header_str = " | ".join(headers)
-            chunk_text = f"Bảng ({sheet_name or 'Dữ liệu'}):\n| {header_str} |"
-            chunk = TextChunk(
-                chunk_id=str(uuid.uuid4()),
-                document_id=document_id,
-                filename=filename,
-                page=page,
-                chunk_index=start_index,
-                content_type="table",
-                text=chunk_text,
-                token_count=self.estimate_tokens(chunk_text),
-                table_header=headers,
-                metadata={**base_meta, "row_count": 0},
+        chunks: List[TextChunk] = []
+
+        def emit(text: str, row_count: int) -> None:
+            chunks.append(
+                self._make_chunk(
+                    text=text,
+                    content_type="table",
+                    index=start_index + len(chunks),
+                    document_id=document_id,
+                    filename=filename,
+                    page=page,
+                    metadata={**base_meta, "row_count": row_count},
+                    table_header=headers,
+                )
             )
-            return [chunk]
+
+        title = f"Bảng ({sheet_name or 'Dữ liệu'}):"
+        if not rows:
+            emit(f"{title}\n| {' | '.join(headers)} |", 0)
+            return chunks
 
         header_line = "| " + " | ".join(headers) + " |"
         separator_line = "| " + " | ".join(["---"] * len(headers)) + " |"
-        prefix = f"Bảng ({sheet_name or 'Dữ liệu'}):\n{header_line}\n{separator_line}"
+        prefix = f"{title}\n{header_line}\n{separator_line}"
 
-        chunks: List[TextChunk] = []
         current_rows: List[str] = []
         current_char_len = len(prefix)
-        current_index = start_index
 
         for row in rows:
             cells = [str(cell).strip() if cell is not None else "" for cell in row]
@@ -220,22 +236,7 @@ class IntelligentTextChunker:
                 current_char_len + row_len > self.config.chunk_size
                 or tentative_tokens > self.config.max_tokens
             ):
-                chunk_body = prefix + "\n" + "\n".join(current_rows)
-                chunks.append(
-                    TextChunk(
-                        chunk_id=str(uuid.uuid4()),
-                        document_id=document_id,
-                        filename=filename,
-                        page=page,
-                        chunk_index=current_index,
-                        content_type="table",
-                        text=chunk_body,
-                        token_count=self.estimate_tokens(chunk_body),
-                        table_header=headers,
-                        metadata={**base_meta, "row_count": len(current_rows)},
-                    )
-                )
-                current_index += 1
+                emit(prefix + "\n" + "\n".join(current_rows), len(current_rows))
                 current_rows = [row_line]
                 current_char_len = len(prefix) + row_len
             else:
@@ -243,21 +244,7 @@ class IntelligentTextChunker:
                 current_char_len += row_len
 
         if current_rows:
-            chunk_body = prefix + "\n" + "\n".join(current_rows)
-            chunks.append(
-                TextChunk(
-                    chunk_id=str(uuid.uuid4()),
-                    document_id=document_id,
-                    filename=filename,
-                    page=page,
-                    chunk_index=current_index,
-                    content_type="table",
-                    text=chunk_body,
-                    token_count=self.estimate_tokens(chunk_body),
-                    table_header=headers,
-                    metadata={**base_meta, "row_count": len(current_rows)},
-                )
-            )
+            emit(prefix + "\n" + "\n".join(current_rows), len(current_rows))
 
         return chunks
 
@@ -271,142 +258,98 @@ class IntelligentTextChunker:
         base_meta: Dict[str, Any],
         start_index: int,
     ) -> List[TextChunk]:
-        """Split plain text using sentence boundaries, token limits, and overlap."""
+        """Split plain text using sentence boundaries, token limits, and overlap.
+
+        No sentence is ever discarded: fragments shorter than ``min_chunk_size`` are merged
+        into a neighbouring chunk instead of being dropped.
+        """
         clean_text = text.strip()
         if not clean_text:
             return []
 
-        tokens = self.estimate_tokens(clean_text)
-        if len(clean_text) <= self.config.chunk_size and tokens <= self.config.max_tokens:
-            return [
-                TextChunk(
-                    chunk_id=str(uuid.uuid4()),
+        chunks: List[TextChunk] = []
+
+        def emit(chunk_text: str) -> None:
+            chunks.append(
+                self._make_chunk(
+                    text=chunk_text,
+                    content_type=content_type,
+                    index=start_index + len(chunks),
                     document_id=document_id,
                     filename=filename,
                     page=page,
-                    chunk_index=start_index,
-                    content_type=content_type,
-                    text=clean_text,
-                    token_count=tokens,
-                    table_header=None,
                     metadata=base_meta,
                 )
-            ]
+            )
 
-        # Sentence-aware splitting for Vietnamese
-        sentence_pattern = r"(?<=[.?!…\n])\s+"
-        sentences = [s.strip() for s in re.split(sentence_pattern, clean_text) if s.strip()]
+        if not self._exceeds_limits(clean_text):
+            emit(clean_text)
+            return chunks
 
-        if not sentences:
-            sentences = [clean_text]
+        sentences = [s.strip() for s in _SENTENCE_BOUNDARY.split(clean_text) if s.strip()] or [clean_text]
 
-        chunks: List[TextChunk] = []
-        current_chunk_sentences: List[str] = []
+        current: List[str] = []  # sentences of the chunk being built
+        new_from = 0  # current[:new_from] is overlap that was already emitted with the previous chunk
         current_length = 0
-        current_index = start_index
 
         for sentence in sentences:
-            # If a single sentence exceeds limits, hard split by words
-            s_tokens = self.estimate_tokens(sentence)
-            if len(sentence) > self.config.chunk_size or s_tokens > self.config.max_tokens:
-                if current_chunk_sentences:
-                    chunk_text = " ".join(current_chunk_sentences).strip()
-                    if len(chunk_text) >= self.config.min_chunk_size:
-                        chunks.append(
-                            TextChunk(
-                                chunk_id=str(uuid.uuid4()),
-                                document_id=document_id,
-                                filename=filename,
-                                page=page,
-                                chunk_index=current_index,
-                                content_type=content_type,
-                                text=chunk_text,
-                                token_count=self.estimate_tokens(chunk_text),
-                                table_header=None,
-                                metadata=base_meta,
-                            )
-                        )
-                        current_index += 1
-                    current_chunk_sentences = []
-                    current_length = 0
-
-                sub_chunks = self._hard_split_text(sentence)
-                for sub in sub_chunks:
-                    chunks.append(
-                        TextChunk(
-                            chunk_id=str(uuid.uuid4()),
-                            document_id=document_id,
-                            filename=filename,
-                            page=page,
-                            chunk_index=current_index,
-                            content_type=content_type,
-                            text=sub,
-                            token_count=self.estimate_tokens(sub),
-                            table_header=None,
-                            metadata=base_meta,
-                        )
-                    )
-                    current_index += 1
+            # A single sentence beyond the limits is hard-split by words
+            if self._exceeds_limits(sentence):
+                carry = ""
+                if current[new_from:]:
+                    full_text = " ".join(current)
+                    if len(full_text) >= self.config.min_chunk_size:
+                        emit(full_text)
+                    else:
+                        # Too short to stand alone: merge it into the oversize sentence instead of dropping it
+                        carry = " ".join(current[new_from:])
+                current, new_from, current_length = [], 0, 0
+                for sub in self._hard_split_text(f"{carry} {sentence}".strip()):
+                    emit(sub)
                 continue
 
-            sentence_len = len(sentence) + (1 if current_chunk_sentences else 0)
-            tentative_text = " ".join(current_chunk_sentences + [sentence]).strip()
-            tentative_tokens = self.estimate_tokens(tentative_text)
+            sentence_len = len(sentence) + (1 if current else 0)
+            overflow = (
+                current_length + sentence_len > self.config.chunk_size
+                or self.estimate_tokens(" ".join(current + [sentence])) > self.config.max_tokens
+            )
 
-            if (current_length + sentence_len > self.config.chunk_size or tentative_tokens > self.config.max_tokens) and current_chunk_sentences:
-                chunk_text = " ".join(current_chunk_sentences).strip()
-                if len(chunk_text) >= self.config.min_chunk_size:
-                    chunks.append(
-                        TextChunk(
-                            chunk_id=str(uuid.uuid4()),
-                            document_id=document_id,
-                            filename=filename,
-                            page=page,
-                            chunk_index=current_index,
-                            content_type=content_type,
-                            text=chunk_text,
-                            token_count=self.estimate_tokens(chunk_text),
-                            table_header=None,
-                            metadata=base_meta,
-                        )
-                    )
-                    current_index += 1
+            if current and overflow:
+                full_text = " ".join(current)
+                if len(full_text) >= self.config.min_chunk_size:
+                    emit(full_text)
+                    overlap = self._tail_overlap(current)
+                    current = overlap + [sentence]
+                    new_from = len(overlap)
+                    current_length = len(" ".join(current))
+                    continue
+                # Too short to stand alone: keep accumulating rather than discarding it
 
-                # Calculate overlap: take tail sentences from previous chunk
-                overlap_sentences = []
-                overlap_len = 0
-                for s in reversed(current_chunk_sentences):
-                    if overlap_len + len(s) + 1 <= self.config.chunk_overlap:
-                        overlap_sentences.insert(0, s)
-                        overlap_len += len(s) + 1
-                    else:
-                        break
+            current.append(sentence)
+            current_length += sentence_len
 
-                current_chunk_sentences = overlap_sentences + [sentence]
-                current_length = sum(len(s) + 1 for s in current_chunk_sentences) - 1
+        if current[new_from:]:
+            full_text = " ".join(current)
+            if len(full_text) >= self.config.min_chunk_size or not chunks:
+                emit(full_text)
             else:
-                current_chunk_sentences.append(sentence)
-                current_length += sentence_len
-
-        if current_chunk_sentences:
-            chunk_text = " ".join(current_chunk_sentences).strip()
-            if len(chunk_text) >= self.config.min_chunk_size or not chunks:
-                chunks.append(
-                    TextChunk(
-                        chunk_id=str(uuid.uuid4()),
-                        document_id=document_id,
-                        filename=filename,
-                        page=page,
-                        chunk_index=current_index,
-                        content_type=content_type,
-                        text=chunk_text,
-                        token_count=self.estimate_tokens(chunk_text),
-                        table_header=None,
-                        metadata=base_meta,
-                    )
-                )
+                # Short tail: append only its non-overlapping part to the previous chunk
+                last = chunks[-1]
+                last.text = f"{last.text} {' '.join(current[new_from:])}"
+                last.token_count = self.estimate_tokens(last.text)
 
         return chunks
+
+    def _tail_overlap(self, sentences: List[str]) -> List[str]:
+        """Trailing sentences of a finished chunk that fit in ``chunk_overlap`` characters."""
+        overlap: List[str] = []
+        overlap_len = 0
+        for s in reversed(sentences):
+            if overlap_len + len(s) + 1 > self.config.chunk_overlap:
+                break
+            overlap.insert(0, s)
+            overlap_len += len(s) + 1
+        return overlap
 
     def _hard_split_text(self, text: str) -> List[str]:
         """Split a long text by word boundaries when sentences exceed chunk_size or max_tokens."""
@@ -420,7 +363,7 @@ class IntelligentTextChunker:
 
         for w in words:
             w_len = len(w) + (1 if current_words else 0)
-            tentative_tokens = int(len(current_words + [w]) * 1.25) + 1
+            tentative_tokens = _words_to_tokens(len(current_words) + 1)
 
             if (current_len + w_len > self.config.chunk_size or tentative_tokens > self.config.max_tokens) and current_words:
                 sub_chunks.append(" ".join(current_words))

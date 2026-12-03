@@ -1,20 +1,23 @@
 """API route handlers for document processing."""
 
+import logging
 from pathlib import Path
+
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
 
+from app.api.uploads import read_upload_limited
 from app.core.config import settings
 from app.core.exceptions import (
     CorruptedDocumentError,
-    DocumentParserException,
     EmptyFileError,
     EncryptedDocumentError,
-    FileSizeExceededError,
     OCREngineError,
     UnsupportedFileTypeError,
 )
 from app.schemas.document import DocumentParseResponse
 from app.services.document_parser import DocumentParser
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Documents"])
 
@@ -36,10 +39,10 @@ router = APIRouter(tags=["Documents"])
         400: {"description": "Corrupted, unreadable, or empty document"},
         413: {"description": "File size exceeds maximum allowed limit (20 MB)"},
         415: {"description": "Unsupported document format"},
-        500: {"description": "Internal OCR processing error"},
+        500: {"description": "Internal OCR processing or parsing error"},
     },
 )
-async def parse_document_endpoint(
+def parse_document_endpoint(
     file: UploadFile = File(
         ...,
         description="Document file to parse (.pdf, .docx, or .xlsx)",
@@ -49,7 +52,11 @@ async def parse_document_endpoint(
         description="Enable OCR for scanned/image pages in PDF documents",
     ),
 ) -> DocumentParseResponse:
-    """Handle document upload, perform validation, and return parsed structure."""
+    """Handle document upload, perform validation, and return parsed structure.
+
+    Declared as a plain ``def`` so FastAPI runs it in a worker thread: parsing (and above all OCR)
+    is CPU-bound and must not block the event loop.
+    """
     filename = file.filename or ""
 
     # 1. Validate file extension
@@ -63,41 +70,16 @@ async def parse_document_endpoint(
             ),
         )
 
-    # 2. Read in chunks to enforce 20 MB size limit without excessive memory usage
-    chunk_size = 1024 * 1024  # 1 MB chunk
-    total_size = 0
-    chunks = []
+    # 2. Read in chunks, enforcing the size limit and rejecting empty files
+    content = read_upload_limited(file)
 
-    while True:
-        chunk = await file.read(chunk_size)
-        if not chunk:
-            break
-        total_size += len(chunk)
-        if total_size > settings.MAX_FILE_SIZE_BYTES:
-            max_mb = settings.MAX_FILE_SIZE_BYTES // (1024 * 1024)
-            raise HTTPException(
-                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                detail=f"File size exceeds maximum allowed limit of {max_mb} MB.",
-            )
-        chunks.append(chunk)
-
-    # 3. Validate non-empty file
-    if total_size == 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded file is empty (0 bytes).",
-        )
-
-    content = b"".join(chunks)
-
-    # 4. Process document via DocumentParser service
+    # 3. Process document via DocumentParser service
     try:
-        result = DocumentParser.parse(
+        return DocumentParser.parse(
             filename=filename,
             content=content,
             enable_ocr=enable_ocr,
         )
-        return result
     except (CorruptedDocumentError, EmptyFileError, EncryptedDocumentError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -114,8 +96,9 @@ async def parse_document_endpoint(
             detail=exc.message,
         )
     except Exception:
-        # Prevent leaking stack traces or internal environment details
+        # Log the full traceback server-side; never leak internals to the client
+        logger.exception("Unexpected failure while parsing document '%s'", filename)
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Failed to parse document. The file may be corrupt or invalid.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to parse document due to an internal error.",
         )

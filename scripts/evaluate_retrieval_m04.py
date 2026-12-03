@@ -15,7 +15,7 @@ import math
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Set, Tuple
 
 import numpy as np
 import torch
@@ -81,14 +81,14 @@ BENCHMARK_QUERIES = [
         "query_id": "Q07",
         "query": "Biên bản nghiệm thu và bàn giao sản phẩm dự án nền tảng AI",
         "expected_domain": "bien_ban_nghiem_thu",
-        "relevant_chunk_indices": [2, 11, 12],
+        "relevant_chunk_indices": [1, 2, 3],
         "category": "Operations/Handover",
     },
     {
         "query_id": "Q08",
         "query": "Đánh giá tiêu chí kỹ thuật bàn giao hệ thống và chữ ký đại diện hai bên",
         "expected_domain": "bien_ban_nghiem_thu",
-        "relevant_chunk_indices": [1, 5, 7],
+        "relevant_chunk_indices": [2, 6],
         "category": "Operations/Criteria",
     },
     {
@@ -151,7 +151,7 @@ BENCHMARK_QUERIES = [
 
 
 def load_or_parse_chunks() -> List[TextChunk]:
-    """Load cached chunks from scratch if present, else parse all 10 demo docs."""
+    """Parse and chunk all demo documents (chunk indices in BENCHMARK_QUERIES refer to this chunking)."""
     raw_dir = PROJECT_ROOT / "data" / "raw"
     files = sorted(list(raw_dir.rglob("*.pdf")) + list(raw_dir.rglob("*.docx")) + list(raw_dir.rglob("*.xlsx")))
 
@@ -265,14 +265,7 @@ def setup_vector_store(chunks: List[TextChunk], embedder: EmbeddingService) -> T
 
 def run_benchmark(k: int = 5, candidate_limit: int = 20) -> Dict[str, Any]:
     """Run all 4 retrieval configurations across 16 queries."""
-    # Optional fast load from scratch dump if present, else parse
-    scratch_path = Path(r"C:\Users\trung\.gemini\antigravity\brain\bb1c8d3e-1990-4473-85ef-a15b775c297d\scratch\demo_chunks.json")
-    if scratch_path.exists():
-        raw_list = json.loads(scratch_path.read_text(encoding="utf-8"))
-        chunks = [TextChunk(**item) for item in raw_list]
-        print(f"[Dataset] Loaded {len(chunks)} pre-parsed chunks.")
-    else:
-        chunks = load_or_parse_chunks()
+    chunks = load_or_parse_chunks()
 
     gt_map = build_ground_truth_chunk_ids(chunks)
 

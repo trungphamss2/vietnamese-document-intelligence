@@ -1,7 +1,6 @@
 """Semantic search evaluation script against indexed demo dataset (Milestone 03)."""
 
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -12,7 +11,6 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.core.config import settings
-from app.schemas.chunk import ChunkingConfig
 from app.services.document_parser import DocumentParser
 from app.services.embedding_service import EmbeddingService
 from app.services.text_chunker import IntelligentTextChunker

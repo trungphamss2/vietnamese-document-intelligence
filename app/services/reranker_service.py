@@ -4,13 +4,13 @@ import gc
 import logging
 import os
 import threading
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
 from app.core.config import settings
 from app.core.exceptions import RerankerError
+from app.core.hf_cache import find_local_snapshot
 from app.services.embedding_service import _GPU_INFERENCE_LOCK
 
 logger = logging.getLogger(__name__)
@@ -47,12 +47,6 @@ class BGERerankerService:
                     cls._instance = cls()
         return cls._instance
 
-    @classmethod
-    def reset_instance(cls) -> None:
-        """Reset singleton instance (useful for testing)."""
-        with _RERANKER_INSTANCE_LOCK:
-            cls._instance = None
-
     def _resolve_device(self, configured_device: str) -> str:
         """Determine target hardware device (CUDA vs CPU)."""
         import torch
@@ -73,19 +67,10 @@ class BGERerankerService:
             logger.info("Using configured local Reranker snapshot: %s", settings.RERANKER_SNAPSHOT_PATH)
             return settings.RERANKER_SNAPSHOT_PATH
 
-        snapshots_dir = (
-            Path.home()
-            / ".cache"
-            / "huggingface"
-            / "hub"
-            / "models--BAAI--bge-reranker-v2-m3"
-            / "snapshots"
-        )
-        if snapshots_dir.exists():
-            for child in snapshots_dir.iterdir():
-                if child.is_dir() and (child / "config.json").exists():
-                    logger.info("Auto-detected local Reranker snapshot: %s", child)
-                    return str(child)
+        cached = find_local_snapshot(self.model_name)
+        if cached:
+            logger.info("Auto-detected local Reranker snapshot: %s", cached)
+            return cached
 
         return self.model_name
 

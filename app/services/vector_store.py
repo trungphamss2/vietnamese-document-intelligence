@@ -1,14 +1,17 @@
 """Vector database service managing Qdrant storage, indexing and retrieval."""
 
 import logging
+import threading
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 from app.core.config import settings
 from app.core.exceptions import VectorStoreError
 from app.schemas.chunk import SearchResultItem, TextChunk
 
 logger = logging.getLogger(__name__)
+
+_INSTANCE_LOCK = threading.Lock()
 
 
 class QdrantVectorStore:
@@ -32,7 +35,9 @@ class QdrantVectorStore:
     def get_instance(cls) -> "QdrantVectorStore":
         """Get or create singleton instance."""
         if cls._instance is None:
-            cls._instance = cls()
+            with _INSTANCE_LOCK:
+                if cls._instance is None:
+                    cls._instance = cls()
         return cls._instance
 
     def _initialize_client(self) -> None:
@@ -169,39 +174,17 @@ class QdrantVectorStore:
             List of SearchResultItem sorted by similarity score descending.
         """
         try:
-            from qdrant_client.http import models
+            query_filter = self._document_filter(document_id) if document_id else None
 
-            query_filter = None
-            if document_id:
-                query_filter = models.Filter(
-                    must=[
-                        models.FieldCondition(
-                            key="document_id",
-                            match=models.MatchValue(value=document_id),
-                        )
-                    ]
-                )
-
-            # Use query_points (official in qdrant-client >= 1.10.0/1.20.0) with fallback
-            if hasattr(self.client, "query_points"):
-                response = self.client.query_points(
-                    collection_name=self.collection_name,
-                    query=query_vector,
-                    limit=limit,
-                    query_filter=query_filter,
-                    score_threshold=score_threshold,
-                    with_payload=True,
-                )
-                search_hits = response.points
-            else:
-                search_hits = self.client.search(
-                    collection_name=self.collection_name,
-                    query_vector=query_vector,
-                    limit=limit,
-                    query_filter=query_filter,
-                    score_threshold=score_threshold,
-                    with_payload=True,
-                )
+            response = self.client.query_points(
+                collection_name=self.collection_name,
+                query=query_vector,
+                limit=limit,
+                query_filter=query_filter,
+                score_threshold=score_threshold,
+                with_payload=True,
+            )
+            search_hits = response.points
 
             results: List[SearchResultItem] = []
             for hit in search_hits:
@@ -226,32 +209,45 @@ class QdrantVectorStore:
         except Exception as e:
             raise VectorStoreError(f"Vector search failed: {str(e)}") from e
 
+    @staticmethod
+    def _document_filter(document_id: str):
+        """Qdrant filter matching every point that belongs to ``document_id``."""
+        from qdrant_client.http import models
+
+        return models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="document_id",
+                    match=models.MatchValue(value=document_id),
+                )
+            ]
+        )
+
     def delete_by_document_id(self, document_id: str) -> int:
-        """Delete all vectors belonging to document_id from collection."""
+        """Delete all vectors belonging to document_id and return how many were removed.
+
+        Raises:
+            VectorStoreError: If Qdrant cannot be queried or the deletion fails. Failures are
+                never swallowed, otherwise re-indexing could leave stale duplicate points behind.
+        """
         try:
             from qdrant_client.http import models
 
-            # Count points matching filter first
-            filter_selector = models.FilterSelector(
-                filter=models.Filter(
-                    must=[
-                        models.FieldCondition(
-                            key="document_id",
-                            match=models.MatchValue(value=document_id),
-                        )
-                    ]
-                )
-            )
-
-            response = self.client.delete(
+            doc_filter = self._document_filter(document_id)
+            existing = self.client.count(
                 collection_name=self.collection_name,
-                points_selector=filter_selector,
-            )
-            logger.info("Deleted points for document_id='%s' (status=%s)", document_id, getattr(response, "status", "ok"))
-            return 1
+                count_filter=doc_filter,
+                exact=True,
+            ).count
+            if existing:
+                self.client.delete(
+                    collection_name=self.collection_name,
+                    points_selector=models.FilterSelector(filter=doc_filter),
+                )
+            logger.info("Deleted %d points for document_id='%s'", existing, document_id)
+            return int(existing)
         except Exception as e:
-            logger.warning("Could not delete existing points for document_id='%s': %s", document_id, e)
-            return 0
+            raise VectorStoreError(f"Failed to delete points for document '{document_id}': {str(e)}") from e
 
 
 def get_vector_store() -> QdrantVectorStore:

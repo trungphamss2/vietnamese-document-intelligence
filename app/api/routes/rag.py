@@ -25,11 +25,15 @@ router = APIRouter(tags=["Agentic RAG"])
         504: {"description": "Upstream LLM request timed out"},
     },
 )
-async def rag_query(
+def rag_query(
     request: RAGQueryRequest,
     rag_service: AgenticRAGService = Depends(get_agentic_rag_service),
 ) -> RAGQueryResponse:
-    """Execute the Milestone 05 Agentic RAG workflow for a user query."""
+    """Execute the Milestone 05 Agentic RAG workflow for a user query.
+
+    Declared as a plain ``def`` so FastAPI runs it in a worker thread: retrieval, reranking and the
+    synchronous LLM call are blocking and must not stall the event loop.
+    """
     if not request.query or not request.query.strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

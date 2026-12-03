@@ -5,6 +5,7 @@ import logging
 import os
 from pathlib import Path
 import tempfile
+import threading
 import time
 from typing import Any, Dict, List, Optional, Union
 import unicodedata
@@ -13,6 +14,10 @@ from app.core.config import settings
 from app.core.exceptions import OCREngineError
 
 logger = logging.getLogger(__name__)
+
+_INSTANCE_LOCK = threading.Lock()
+# PaddleOCR predictors are not thread-safe: serialize inference across request threads
+_OCR_INFERENCE_LOCK = threading.Lock()
 
 
 def _setup_paddle_env() -> None:
@@ -127,7 +132,8 @@ class VietnameseOCREngine:
             target_path = str(image_input)
 
         try:
-            predictions = self._ocr.predict(target_path)
+            with _OCR_INFERENCE_LOCK:
+                predictions = list(self._ocr.predict(target_path))
             lines: List[OCRLine] = []
             orientation_angle: Optional[float] = None
 
@@ -202,7 +208,9 @@ class VietnameseOCREngine:
     def get_instance(cls) -> "VietnameseOCREngine":
         """Get or initialize singleton OCR engine instance."""
         if cls._instance is None:
-            cls._instance = cls()
+            with _INSTANCE_LOCK:
+                if cls._instance is None:
+                    cls._instance = cls()
         return cls._instance
 
 

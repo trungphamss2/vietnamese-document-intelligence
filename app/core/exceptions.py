@@ -33,12 +33,6 @@ class UnsupportedFileTypeError(DocumentParserException):
     pass
 
 
-class FileSizeExceededError(DocumentParserException):
-    """Raised when document size exceeds the allowed threshold."""
-
-    pass
-
-
 class OCREngineError(DocumentParserException):
     """Raised when OCR processing fails."""
 
