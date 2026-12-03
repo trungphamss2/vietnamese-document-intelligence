@@ -1,16 +1,75 @@
 {
   "summary": {
-    "total_queries": 8,
-    "top1_accuracy": 75.0,
-    "top3_accuracy": 100.0,
-    "avg_top1_score": 0.6183,
-    "avg_search_latency_ms": 56.73,
+    "total_queries": 16,
+    "top1_accuracy": 68.75,
+    "top3_accuracy": 93.75,
+    "avg_top1_score": 0.6172,
+    "avg_search_latency_ms": 42.63,
     "embedding_model": "BAAI/bge-m3",
     "vector_dimension": 1024,
     "qdrant_collection": "vietnamese_documents"
   },
   "indexing_summary": {
-    "status": "pre_indexed_105_points"
+    "docx_01_quy_che_noi_bo_doanh_nghiep.docx": {
+      "document_id": "doc_docx_01_quy_che_noi_bo_doanh_nghiep",
+      "segments": 12,
+      "chunks": 13,
+      "indexing_time_ms": 519.98
+    },
+    "docx_02_de_xuat_du_an_rag.docx": {
+      "document_id": "doc_docx_02_de_xuat_du_an_rag",
+      "segments": 12,
+      "chunks": 15,
+      "indexing_time_ms": 278.73
+    },
+    "pdf_complex_01_bang_gia_dich_vu_cloud.pdf": {
+      "document_id": "doc_pdf_complex_01_bang_gia_dich_vu_cloud",
+      "segments": 2,
+      "chunks": 7,
+      "indexing_time_ms": 207.86
+    },
+    "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf": {
+      "document_id": "doc_pdf_complex_02_ban_tin_cong_nghe_hai_cot",
+      "segments": 2,
+      "chunks": 12,
+      "indexing_time_ms": 295.7
+    },
+    "pdf_scan_01_hoa_don_vat.pdf": {
+      "document_id": "doc_pdf_scan_01_hoa_don_vat",
+      "segments": 8,
+      "chunks": 9,
+      "indexing_time_ms": 58209.0
+    },
+    "pdf_scan_02_bien_ban_nghiem_thu.pdf": {
+      "document_id": "doc_pdf_scan_02_bien_ban_nghiem_thu",
+      "segments": 10,
+      "chunks": 12,
+      "indexing_time_ms": 59386.85
+    },
+    "pdf_text_01_hop_dong_dich_vu_cntt.pdf": {
+      "document_id": "doc_pdf_text_01_hop_dong_dich_vu_cntt",
+      "segments": 3,
+      "chunks": 10,
+      "indexing_time_ms": 434.24
+    },
+    "pdf_text_02_bao_cao_tai_chinh_quy.pdf": {
+      "document_id": "doc_pdf_text_02_bao_cao_tai_chinh_quy",
+      "segments": 3,
+      "chunks": 10,
+      "indexing_time_ms": 346.51
+    },
+    "xlsx_01_ke_hoach_ngan_sach_2026.xlsx": {
+      "document_id": "doc_xlsx_01_ke_hoach_ngan_sach_2026",
+      "segments": 3,
+      "chunks": 7,
+      "indexing_time_ms": 251.95
+    },
+    "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx": {
+      "document_id": "doc_xlsx_02_quan_ly_nhan_su_va_du_an",
+      "segments": 3,
+      "chunks": 6,
+      "indexing_time_ms": 210.16
+    }
   },
   "query_evaluations": [
     {
@@ -21,7 +80,7 @@
       "top1_match": true,
       "top3_match": true,
       "top1_score": 0.6289,
-      "search_time_ms": 250.66,
+      "search_time_ms": 57.34,
       "hits": [
         {
           "rank": 1,
@@ -54,17 +113,134 @@
     },
     {
       "query_id": "Q02",
-      "query": "Tổng tiền thanh toán trên hoá đơn giá trị gia tăng VAT",
-      "category": "Finance/Invoice",
-      "expected_domain": "hoa_don_vat",
+      "query": "Lộ trình tạm ứng thanh toán dịch vụ phần mềm và thuế suất GTGT 10%",
+      "category": "Finance/Contract",
+      "expected_domain": "hop_dong_dich_vu_cntt",
       "top1_match": true,
       "top3_match": true,
-      "top1_score": 0.6535,
-      "search_time_ms": 24.47,
+      "top1_score": 0.6456,
+      "search_time_ms": 44.72,
       "hits": [
         {
           "rank": 1,
-          "score": 0.6535,
+          "score": 0.6456,
+          "filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
+          "page": 2,
+          "content_type": "paragraph",
+          "text_snippet": "Giá đã bao gồm thuế\nGTGT 10%. 3.2 Lộ trình thanh toán được chia làm 03 đợt:\n­ Đợt 1: Tạm ứng 30% giá trị hợp đồng tương ...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 2,
+          "score": 0.5415,
+          "filename": "pdf_scan_01_hoa_don_vat.pdf",
+          "page": 1,
+          "content_type": "heading",
+          "text_snippet": "HÓA ĐO'N GIÁ TRI GIA TNG (VAT INVOICE)",
+          "is_expected_match": false
+        },
+        {
+          "rank": 3,
+          "score": 0.5401,
+          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
+          "page": 1,
+          "content_type": "paragraph",
+          "text_snippet": "Các sản phẩm chủ lực bao gồm: Hệ thống bóc tách hóa đơn VAT điện tử, nền tảng phân tích hợp đồng\nkinh tế và trợ lý ảo ph...",
+          "is_expected_match": false
+        }
+      ]
+    },
+    {
+      "query_id": "Q03",
+      "query": "Báo cáo hoạt động kinh doanh doanh thu thuần và lợi nhuận gộp sau thuế quý 3",
+      "category": "Finance/Report",
+      "expected_domain": "bao_cao_tai_chinh",
+      "top1_match": true,
+      "top3_match": true,
+      "top1_score": 0.6189,
+      "search_time_ms": 47.35,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.6189,
+          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
+          "page": 2,
+          "content_type": "paragraph",
+          "text_snippet": "II. KẾT QUẢ TÀI CHÍNH TỔNG HỢP QUÝ 3 NĂM 2026\nĐơn vị tính: Triệu Việt Nam Đồng (VND)\nBảng 1 dưới đây tổng hợp các chỉ số...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 2,
+          "score": 0.5922,
+          "filename": "docx_02_de_xuat_du_an_rag.docx",
+          "page": null,
+          "content_type": "heading",
+          "text_snippet": "3. DỰ TOÁN NGÂN SÁCH VÀ HẠ TẦNG KỸ THUẬT",
+          "is_expected_match": false
+        },
+        {
+          "rank": 3,
+          "score": 0.5471,
+          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
+          "page": 1,
+          "content_type": "paragraph",
+          "text_snippet": "CÔNG TY CỔ PHẦN CÔNG NGHỆ THÔNG MINH VIỆT\nSố 15 Đại lộ Thăng Long, Cầu Giấy, Hà Nội\nBÁO CÁO HOẠT ĐỘNG KINH DOANH VÀ TÀI ...",
+          "is_expected_match": true
+        }
+      ]
+    },
+    {
+      "query_id": "Q04",
+      "query": "Phân tích rủi ro tài chính và biến động chi phí vận hành doanh nghiệp",
+      "category": "Finance/Risk",
+      "expected_domain": "bao_cao_tai_chinh",
+      "top1_match": false,
+      "top3_match": true,
+      "top1_score": 0.5669,
+      "search_time_ms": 58.15,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.5669,
+          "filename": "docx_02_de_xuat_du_an_rag.docx",
+          "page": null,
+          "content_type": "heading",
+          "text_snippet": "3. DỰ TOÁN NGÂN SÁCH VÀ HẠ TẦNG KỸ THUẬT",
+          "is_expected_match": false
+        },
+        {
+          "rank": 2,
+          "score": 0.5535,
+          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
+          "page": 3,
+          "content_type": "paragraph",
+          "text_snippet": "III. ĐÁNH GIÁ RỦI RO VÀ BIỆN PHÁP QUẢN TRỊ\n1. Rủi ro hạ tầng điện toán đám mây và GPU:\n­ Tình trạng khan hiếm chip tính ...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 3,
+          "score": 0.5408,
+          "filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (DuPhongRuiRo):\n| Mã rủi ro | Tên rủi ro tiềm ẩn | Mức độ | Dự phòng (VND) | Ngày rà soát | Phương án xử lý |\n| ---...",
+          "is_expected_match": false
+        }
+      ]
+    },
+    {
+      "query_id": "Q05",
+      "query": "Hóa đơn giá trị gia tăng số tiền thanh toán thuế VAT thiết bị mạng",
+      "category": "Invoice/Scanned",
+      "expected_domain": "hoa_don_vat",
+      "top1_match": true,
+      "top3_match": true,
+      "top1_score": 0.598,
+      "search_time_ms": 39.61,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.598,
           "filename": "pdf_scan_01_hoa_don_vat.pdf",
           "page": 1,
           "content_type": "table",
@@ -73,7 +249,46 @@
         },
         {
           "rank": 2,
-          "score": 0.5822,
+          "score": 0.5549,
+          "filename": "pdf_scan_01_hoa_don_vat.pdf",
+          "page": 1,
+          "content_type": "heading",
+          "text_snippet": "HÓA ĐO'N GIÁ TRI GIA TNG (VAT INVOICE)",
+          "is_expected_match": true
+        },
+        {
+          "rank": 3,
+          "score": 0.5549,
+          "filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (ChiTietChiPhiQuy1):\n| Mã chứng từ | Ngày hạch toán | Khoản mục chi phí | Đơn vị nhận | Số tiền (VND) | Mã dự án | ...",
+          "is_expected_match": false
+        }
+      ]
+    },
+    {
+      "query_id": "Q06",
+      "query": "Mã số thuế đơn vị bán hàng và tổng tiền thanh toán hóa đơn điện tử",
+      "category": "Invoice/Tax",
+      "expected_domain": "hoa_don_vat",
+      "top1_match": true,
+      "top3_match": true,
+      "top1_score": 0.6451,
+      "search_time_ms": 49.87,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.6451,
+          "filename": "pdf_scan_01_hoa_don_vat.pdf",
+          "page": 1,
+          "content_type": "table",
+          "text_snippet": "Bảng (Dữ liệu):\n| STT | Tên hàng hóa, dich vu | DVT | SL | Đon giá | Thành tin |\n| --- | --- | --- | --- | --- | --- |\n|...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 2,
+          "score": 0.5798,
           "filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
           "page": 2,
           "content_type": "paragraph",
@@ -82,28 +297,145 @@
         },
         {
           "rank": 3,
-          "score": 0.5762,
-          "filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
+          "score": 0.5782,
+          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
           "page": 2,
           "content_type": "paragraph",
-          "text_snippet": "­ Tài liệu DOCX: Bảo toàn thứ tự tuần tự giữa các đoạn văn bản (paragraphs) và cấu trúc bảng (tables). ­ Tài liệu XLSX: ...",
+          "text_snippet": "II. KẾT QUẢ TÀI CHÍNH TỔNG HỢP QUÝ 3 NĂM 2026\nĐơn vị tính: Triệu Việt Nam Đồng (VND)\nBảng 1 dưới đây tổng hợp các chỉ số...",
           "is_expected_match": false
         }
       ]
     },
     {
-      "query_id": "Q03",
-      "query": "Quy chế làm việc và văn hóa ứng xử nội bộ doanh nghiệp",
+      "query_id": "Q07",
+      "query": "Biên bản nghiệm thu và bàn giao sản phẩm dự án nền tảng AI",
+      "category": "Operations/Handover",
+      "expected_domain": "bien_ban_nghiem_thu",
+      "top1_match": false,
+      "top3_match": false,
+      "top1_score": 0.6309,
+      "search_time_ms": 39.24,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.6309,
+          "filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (TongQuanNganSach):\n| Mã dự án | Tên dự án AI | Khối phụ trách | Ngày phê duyệt | Ngân sách duyệt (VND) | Đã giải n...",
+          "is_expected_match": false
+        },
+        {
+          "rank": 2,
+          "score": 0.6138,
+          "filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf",
+          "page": 2,
+          "content_type": "paragraph",
+          "text_snippet": "Dự án cam kết mang lại giải pháp công nghệ làm chủ hoàn\ntoàn, đóng góp tích cực vào hệ sinh thái AI quốc gia.",
+          "is_expected_match": false
+        },
+        {
+          "rank": 3,
+          "score": 0.5914,
+          "filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (TongQuanNganSach):\n| Mã dự án | Tên dự án AI | Khối phụ trách | Ngày phê duyệt | Ngân sách duyệt (VND) | Đã giải n...",
+          "is_expected_match": false
+        }
+      ]
+    },
+    {
+      "query_id": "Q08",
+      "query": "Đánh giá tiêu chí kỹ thuật bàn giao hệ thống và chữ ký đại diện hai bên",
+      "category": "Operations/Criteria",
+      "expected_domain": "bien_ban_nghiem_thu",
+      "top1_match": true,
+      "top3_match": true,
+      "top1_score": 0.5626,
+      "search_time_ms": 45.62,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.5626,
+          "filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf",
+          "page": 1,
+          "content_type": "paragraph",
+          "text_snippet": "- Cán b k thut: Ông Phm Hoàng Long - Trưng nhóm Kin trúc sư Al\nBÊN NHN (BÊN A): CÔNG TY CÔ PHÀN CÔNG NGHĘ ALPHA VIĘT NAM...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 2,
+          "score": 0.5544,
+          "filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
+          "page": 3,
+          "content_type": "paragraph",
+          "text_snippet": "ĐIỀU 5: QUYỀN VÀ NGHĨA VỤ CỦA BÊN B\n5.1 Đảm bảo hệ thống vận hành liên tục, bảo mật tuyệt đối dữ liệu văn bản nội bộ của...",
+          "is_expected_match": false
+        },
+        {
+          "rank": 3,
+          "score": 0.5479,
+          "filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf",
+          "page": 2,
+          "content_type": "paragraph",
+          "text_snippet": "Dự án cam kết mang lại giải pháp công nghệ làm chủ hoàn\ntoàn, đóng góp tích cực vào hệ sinh thái AI quốc gia.",
+          "is_expected_match": false
+        }
+      ]
+    },
+    {
+      "query_id": "Q09",
+      "query": "Quy chế làm việc văn hóa ứng xử nội bộ và chính sách làm việc hybrid",
       "category": "Policy/HR",
       "expected_domain": "quy_che_noi_bo",
       "top1_match": true,
       "top3_match": true,
-      "top1_score": 0.6034,
-      "search_time_ms": 21.95,
+      "top1_score": 0.6048,
+      "search_time_ms": 29.73,
       "hits": [
         {
           "rank": 1,
-          "score": 0.6034,
+          "score": 0.6048,
+          "filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
+          "page": null,
+          "content_type": "paragraph",
+          "text_snippet": "Điều 2. Chế độ làm việc linh hoạt (Hybrid Working):\n1. Khối kỹ thuật và R&D được áp dụng mô hình làm việc linh hoạt: tối...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 2,
+          "score": 0.5526,
+          "filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
+          "page": null,
+          "content_type": "paragraph",
+          "text_snippet": "Điều 1. Phạm vi điều chỉnh và đối tượng áp dụng:\nQuy chế này quy định về thời giờ làm việc, thời giờ nghỉ ngơi, văn hóa ...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 3,
+          "score": 0.4872,
+          "filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
+          "page": null,
+          "content_type": "heading",
+          "text_snippet": "QUY CHẾ QUẢN LÝ NỘI BỘ VÀ CHÍNH SÁCH ĐÃI NGỘ NHÂN TÀI AI",
+          "is_expected_match": true
+        }
+      ]
+    },
+    {
+      "query_id": "Q10",
+      "query": "Khung bậc lương kỹ sư AI và chính sách khen thưởng milestone",
+      "category": "HR/Salary",
+      "expected_domain": "quy_che_noi_bo",
+      "top1_match": true,
+      "top3_match": true,
+      "top1_score": 0.6469,
+      "search_time_ms": 39.59,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.6469,
           "filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
           "page": null,
           "content_type": "paragraph",
@@ -112,85 +444,46 @@
         },
         {
           "rank": 2,
-          "score": 0.5936,
+          "score": 0.6299,
           "filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
           "page": null,
-          "content_type": "paragraph",
-          "text_snippet": "CHƯƠNG I: QUY ĐỊNH CHUNG VỀ CHẾ ĐỘ LÀM VIỆC VÀ NỀ NẾP",
-          "is_expected_match": true
-        },
-        {
-          "rank": 3,
-          "score": 0.5539,
-          "filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
-          "page": null,
-          "content_type": "paragraph",
-          "text_snippet": "[TÀI LIỆU QUY CHẾ NỘI BỘ GIẢ LẬP PHỤC VỤ THỬ NGHIỆM HỆ THỐNG TRÍCH XUẤT VĂN BẢN]",
-          "is_expected_match": true
-        }
-      ]
-    },
-    {
-      "query_id": "Q04",
-      "query": "Báo cáo tài chính doanh thu thuần và lợi nhuận gộp sau thuế",
-      "category": "Finance/Accounting",
-      "expected_domain": "bao_cao_tai_chinh",
-      "top1_match": false,
-      "top3_match": true,
-      "top1_score": 0.571,
-      "search_time_ms": 32.84,
-      "hits": [
-        {
-          "rank": 1,
-          "score": 0.571,
-          "filename": "pdf_scan_01_hoa_don_vat.pdf",
-          "page": 1,
           "content_type": "table",
-          "text_snippet": "Bảng (Dữ liệu):\n| STT | Tên hàng hóa, dich vu | DVT | SL | Đon giá | Thành tin |\n| --- | --- | --- | --- | --- | --- |\n|...",
-          "is_expected_match": false
-        },
-        {
-          "rank": 2,
-          "score": 0.5692,
-          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
-          "page": 2,
-          "content_type": "paragraph",
-          "text_snippet": "II. KẾT QUẢ TÀI CHÍNH TỔNG HỢP QUÝ 3 NĂM 2026\nĐơn vị tính: Triệu Việt Nam Đồng (VND)\nBảng 1 dưới đây tổng hợp các chỉ số...",
+          "text_snippet": "Bảng (Dữ liệu):\n| Cấp bậc | Chức danh chuyên môn | Lương cơ bản (VND) | Phụ cấp chứng chỉ | Yêu cầu kinh nghiệm |\n| --- ...",
           "is_expected_match": true
         },
         {
           "rank": 3,
-          "score": 0.538,
-          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
-          "page": 2,
-          "content_type": "paragraph",
-          "text_snippet": "Giá vốn hàng bán (COGS)\n23.800\n29.970\n+ 25.9%\n3. Lợi nhuận gộp\n18.700\n28.230\n+ 51.0%\n4. Chi phí nghiên cứu & phát triển ...",
+          "score": 0.6053,
+          "filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (Dữ liệu):\n| Cấp bậc | Chức danh chuyên môn | Lương cơ bản (VND) | Phụ cấp chứng chỉ | Yêu cầu kinh nghiệm |\n| --- ...",
           "is_expected_match": true
         }
       ]
     },
     {
-      "query_id": "Q05",
-      "query": "Biên bản nghiệm thu và bàn giao sản phẩm nền tảng Document Intelligence",
-      "category": "Operations/Quality",
-      "expected_domain": "bien_ban_nghiem_thu",
+      "query_id": "Q11",
+      "query": "Bản đề xuất dự án phát triển hệ thống Document Intelligence và RAG tiếng Việt",
+      "category": "AI Proposal",
+      "expected_domain": "de_xuat_du_an_rag",
       "top1_match": true,
       "top3_match": true,
-      "top1_score": 0.6336,
-      "search_time_ms": 29.8,
+      "top1_score": 0.7924,
+      "search_time_ms": 50.34,
       "hits": [
         {
           "rank": 1,
-          "score": 0.6336,
-          "filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf",
-          "page": 1,
-          "content_type": "paragraph",
-          "text_snippet": "BIÊN BÁN NGHIÊM THU VÀ BÀN GIAO SÁN PHÂM\nD án: Nn tng Document Intelligence & Pipeline Trích xut D liu\n- Căn c Hp đồng d...",
+          "score": 0.7924,
+          "filename": "docx_02_de_xuat_du_an_rag.docx",
+          "page": null,
+          "content_type": "heading",
+          "text_snippet": "BẢN ĐỀ XUẤT DỰ ÁN: NỀN TẢNG DOCUMENT INTELLIGENCE & RAG TIẾNG VIỆT",
           "is_expected_match": true
         },
         {
           "rank": 2,
-          "score": 0.5952,
+          "score": 0.7478,
           "filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
           "page": 1,
           "content_type": "paragraph",
@@ -199,28 +492,145 @@
         },
         {
           "rank": 3,
-          "score": 0.5949,
-          "filename": "docx_02_de_xuat_du_an_rag.docx",
-          "page": null,
+          "score": 0.6684,
+          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
+          "page": 1,
           "content_type": "paragraph",
-          "text_snippet": "BẢN ĐỀ XUẤT DỰ ÁN: NỀN TẢNG DOCUMENT INTELLIGENCE & RAG TIẾNG VIỆT",
+          "text_snippet": "THƯ NGỎ CỦA BAN TỔNG GIÁM ĐỐC\nKính gửi Quý Cổ đông, Đối tác và toàn thể Cán bộ Nhân viên,\nQuý 3 năm 2026 ghi nhận bước c...",
           "is_expected_match": false
         }
       ]
     },
     {
-      "query_id": "Q06",
-      "query": "Bảng báo giá dịch vụ hạ tầng đám mây Cloud Server và hạn mức API",
+      "query_id": "Q12",
+      "query": "Lộ trình 5 cột mốc triển khai và dự toán hạ tầng GPU Cloud cho RAG",
+      "category": "Technical/Roadmap",
+      "expected_domain": "de_xuat_du_an_rag",
+      "top1_match": false,
+      "top3_match": true,
+      "top1_score": 0.5905,
+      "search_time_ms": 37.57,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.5905,
+          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
+          "page": 3,
+          "content_type": "paragraph",
+          "text_snippet": "III. ĐÁNH GIÁ RỦI RO VÀ BIỆN PHÁP QUẢN TRỊ\n1. Rủi ro hạ tầng điện toán đám mây và GPU:\n­ Tình trạng khan hiếm chip tính ...",
+          "is_expected_match": false
+        },
+        {
+          "rank": 2,
+          "score": 0.5807,
+          "filename": "docx_02_de_xuat_du_an_rag.docx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (Dữ liệu):\n| Cột mốc | Tên giai đoạn | Phạm vi công việc trọng tâm | Thời hạn | Trạng thái |\n| --- | --- | --- | --...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 3,
+          "score": 0.5783,
+          "filename": "docx_02_de_xuat_du_an_rag.docx",
+          "page": null,
+          "content_type": "paragraph",
+          "text_snippet": "Dự án được phân kỳ triển khai thành 05 cột mốc chiến lược (Milestones) theo mô hình Agile, đảm bảo từng giai đoạn đều có...",
+          "is_expected_match": true
+        }
+      ]
+    },
+    {
+      "query_id": "Q13",
+      "query": "Bảng tính kế hoạch phân bổ ngân sách chi tiết chi phí quý 1 năm 2026",
+      "category": "Budget/Spreadsheet",
+      "expected_domain": "ke_hoach_ngan_sach",
+      "top1_match": false,
+      "top3_match": true,
+      "top1_score": 0.5805,
+      "search_time_ms": 23.94,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.5805,
+          "filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
+          "page": 1,
+          "content_type": "paragraph",
+          "text_snippet": "Chi phí được thanh toán định kỳ vào ngày 01\nhàng tháng qua hình thức chuyển khoản ngân hàng.",
+          "is_expected_match": false
+        },
+        {
+          "rank": 2,
+          "score": 0.5599,
+          "filename": "docx_02_de_xuat_du_an_rag.docx",
+          "page": null,
+          "content_type": "paragraph",
+          "text_snippet": "Bảng 2 ước tính chi phí đầu tư hạ tầng phần cứng và dịch vụ điện toán đám mây cho giai đoạn thử nghiệm (PoC) và vận hành...",
+          "is_expected_match": false
+        },
+        {
+          "rank": 3,
+          "score": 0.5584,
+          "filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (ChiTietChiPhiQuy1):\n| Mã chứng từ | Ngày hạch toán | Khoản mục chi phí | Đơn vị nhận | Số tiền (VND) | Mã dự án | ...",
+          "is_expected_match": true
+        }
+      ]
+    },
+    {
+      "query_id": "Q14",
+      "query": "Danh sách nhân sự phân công phụ trách dự án và theo dõi ngày nghỉ phép",
+      "category": "HR/Spreadsheet",
+      "expected_domain": "quan_ly_nhan_su",
+      "top1_match": true,
+      "top3_match": true,
+      "top1_score": 0.5719,
+      "search_time_ms": 32.46,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.5719,
+          "filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (TheoDoiNghiPhep):\n| Mã đơn | Họ tên nhân viên | Ngày bắt đầu nghỉ | Số ngày nghỉ | Loại nghỉ phép | Người duyệt | ...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 2,
+          "score": 0.5245,
+          "filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (PhanCongDuAn):\n| Mã PC | Tên dự án | Nhân sự phụ trách | Vai trò | Ngày bắt đầu | Ngày kết thúc dự kiến | Tiến độ ...",
+          "is_expected_match": true
+        },
+        {
+          "rank": 3,
+          "score": 0.5165,
+          "filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx",
+          "page": null,
+          "content_type": "table",
+          "text_snippet": "Bảng (DanhSachNhanSu):\n| Mã NV | Họ và tên | Phòng ban | Chức danh | Ngày vào làm | Email | Điện thoại liên hệ | Điểm KP...",
+          "is_expected_match": true
+        }
+      ]
+    },
+    {
+      "query_id": "Q15",
+      "query": "Bảng báo giá các gói dịch vụ Starter Pro Enterprise hạ tầng Cloud Server và API",
       "category": "Cloud/Pricing",
       "expected_domain": "bang_gia_dich_vu_cloud",
       "top1_match": true,
       "top3_match": true,
-      "top1_score": 0.644,
-      "search_time_ms": 54.29,
+      "top1_score": 0.6237,
+      "search_time_ms": 38.88,
       "hits": [
         {
           "rank": 1,
-          "score": 0.644,
+          "score": 0.6237,
           "filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
           "page": 1,
           "content_type": "paragraph",
@@ -229,98 +639,59 @@
         },
         {
           "rank": 2,
-          "score": 0.5904,
-          "filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
-          "page": 1,
-          "content_type": "paragraph",
-          "text_snippet": "CÔNG TY CỔ PHẦN ĐIỆN TOÁN ĐÁM MÂY & AI VIỆT NAM\nBẢNG BÁO GIÁ DỊCH VỤ HẠ TẦNG VÀ NỀN TẢNG RAG NĂM 2026\n[BẢNG GIÁ DỊCH VỤ ...",
-          "is_expected_match": true
-        },
-        {
-          "rank": 3,
-          "score": 0.5886,
+          "score": 0.594,
           "filename": "docx_02_de_xuat_du_an_rag.docx",
           "page": null,
           "content_type": "paragraph",
           "text_snippet": "Bảng 2 ước tính chi phí đầu tư hạ tầng phần cứng và dịch vụ điện toán đám mây cho giai đoạn thử nghiệm (PoC) và vận hành...",
           "is_expected_match": false
-        }
-      ]
-    },
-    {
-      "query_id": "Q07",
-      "query": "Đề xuất dự án phát triển hệ thống RAG và kiến trúc kỹ thuật AI",
-      "category": "AI Proposal",
-      "expected_domain": "de_xuat_du_an_rag",
-      "top1_match": true,
-      "top3_match": true,
-      "top1_score": 0.6353,
-      "search_time_ms": 19.87,
-      "hits": [
-        {
-          "rank": 1,
-          "score": 0.6353,
-          "filename": "docx_02_de_xuat_du_an_rag.docx",
-          "page": null,
-          "content_type": "paragraph",
-          "text_snippet": "BẢN ĐỀ XUẤT DỰ ÁN: NỀN TẢNG DOCUMENT INTELLIGENCE & RAG TIẾNG VIỆT",
-          "is_expected_match": true
-        },
-        {
-          "rank": 2,
-          "score": 0.5647,
-          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
-          "page": 1,
-          "content_type": "paragraph",
-          "text_snippet": "THƯ NGỎ CỦA BAN TỔNG GIÁM ĐỐC\nKính gửi Quý Cổ đông, Đối tác và toàn thể Cán bộ Nhân viên,\nQuý 3 năm 2026 ghi nhận bước c...",
-          "is_expected_match": false
         },
         {
           "rank": 3,
-          "score": 0.5637,
-          "filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
-          "page": 1,
-          "content_type": "paragraph",
-          "text_snippet": "và triển khai nền tảng Document Intelligence & RAG tiếng Việt nhằm tự động hóa việc đọc, phân loại, bóc tách dữ liệu từ ...",
-          "is_expected_match": false
-        }
-      ]
-    },
-    {
-      "query_id": "Q08",
-      "query": "Dự toán ngân sách và bảng kế hoạch chi phí hoạt động các phòng ban năm 2026",
-      "category": "Budget/Planning",
-      "expected_domain": "ke_hoach_ngan_sach",
-      "top1_match": false,
-      "top3_match": true,
-      "top1_score": 0.5769,
-      "search_time_ms": 19.94,
-      "hits": [
-        {
-          "rank": 1,
-          "score": 0.5769,
-          "filename": "docx_02_de_xuat_du_an_rag.docx",
-          "page": null,
-          "content_type": "paragraph",
-          "text_snippet": "3. DỰ TOÁN NGÂN SÁCH VÀ HẠ TẦNG KỸ THUẬT",
-          "is_expected_match": false
-        },
-        {
-          "rank": 2,
-          "score": 0.5469,
-          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
+          "score": 0.5696,
+          "filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
           "page": 2,
           "content_type": "paragraph",
-          "text_snippet": "II. KẾT QUẢ TÀI CHÍNH TỔNG HỢP QUÝ 3 NĂM 2026\nĐơn vị tính: Triệu Việt Nam Đồng (VND)\nBảng 1 dưới đây tổng hợp các chỉ số...",
+          "text_snippet": "2. Bảng giá dịch vụ cộng thêm (Add­on Services):\nDịch vụ bổ sung\nQuy cách đóng gói\nĐơn giá (VND)\nThêm GPU NVIDIA L4\n01 G...",
+          "is_expected_match": true
+        }
+      ]
+    },
+    {
+      "query_id": "Q16",
+      "query": "Bản tin đổi mới công nghệ và xu hướng ứng dụng trí tuệ nhân tạo Việt Nam",
+      "category": "Tech/Newsletter",
+      "expected_domain": "ban_tin_cong_nghe",
+      "top1_match": false,
+      "top3_match": true,
+      "top1_score": 0.5672,
+      "search_time_ms": 47.74,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.5672,
+          "filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
+          "page": 1,
+          "content_type": "paragraph",
+          "text_snippet": "CÔNG TY CỔ PHẦN CÔNG NGHỆ THÔNG MINH VIỆT\nSố 15 Đại lộ Thăng Long, Cầu Giấy, Hà Nội\nBÁO CÁO HOẠT ĐỘNG KINH DOANH VÀ TÀI ...",
+          "is_expected_match": false
+        },
+        {
+          "rank": 2,
+          "score": 0.5365,
+          "filename": "docx_02_de_xuat_du_an_rag.docx",
+          "page": null,
+          "content_type": "paragraph",
+          "text_snippet": "Hệ thống Trích xuất Tri thức, Tìm kiếm Ngữ nghĩa và Trợ lý AI Chuyên sâu cho Doanh nghiệp Việt",
           "is_expected_match": false
         },
         {
           "rank": 3,
-          "score": 0.5468,
-          "filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
-          "page": null,
-          "content_type": "table",
-          "text_snippet": "Bảng (TongQuanNganSach):\n| Mã dự án | Tên dự án AI | Khối phụ trách | Ngày phê duyệt | Ngân sách duyệt (VND) | Đã giải n...",
+          "score": 0.524,
+          "filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf",
+          "page": 1,
+          "content_type": "paragraph",
+          "text_snippet": "BẢN TIN ĐỔI MỚI CÔNG NGHỆ VÀ TRÍ TUỆ NHÂN TẠO VIỆT NAM\nChuyên san Nghiên cứu Ứng dụng Document Intelligence & RAG trong ...",
           "is_expected_match": true
         }
       ]

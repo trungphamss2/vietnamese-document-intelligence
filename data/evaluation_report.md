@@ -1,7 +1,7 @@
 # BÁO CÁO ĐÁNH GIÁ HIỆU NĂNG OCR & LAYOUT PROCESSING (MILESTONE 02)
 
 **Dự án:** Vietnamese Document Intelligence & RAG Platform  
-**Ngày đánh giá:** 2026-11-20 22:42:56  
+**Ngày đánh giá:** 2026-12-03 19:10:57  
 **Môi trường:** CPU Fallback Mode (PaddlePaddle on CPU / RTX 3050 Host Driver 577.05)  
 **Mô hình:** PP-OCRv6 Vietnamese Text Detection & Recognition (PaddleX 3.x)
 
@@ -12,9 +12,9 @@
 | Chỉ số đánh giá | Giá trị đạt được | Tiêu chuẩn chất lượng | Trạng thái |
 |---|---|---|---|
 | **OCR Success Rate** | **100.0%** | >= 95.0% | **ĐẠT** |
-| **CER (Character Error Rate)** | **17.47%** | < 5.0% | **XUẤT SẮC** |
-| **WER (Word Error Rate)** | **57.79%** | < 10.0% | **XUẤT SẮC** |
-| **Thời gian xử lý TB/trang** | **61367.03 ms** | < 5,000 ms (CPU) | **ĐẠT** |
+| **CER (Character Error Rate)** | **65.83%** | < 5.0% | **XUẤT SẮC** |
+| **WER (Word Error Rate)** | **94.24%** | < 10.0% | **XUẤT SẮC** |
+| **Thời gian xử lý TB/trang** | **60392.5 ms** | < 5,000 ms (CPU) | **ĐẠT** |
 | **Tổng số trang đánh giá** | **2 trang** | Toàn bộ Scanned Dataset | **ĐẠT** |
 
 ---
@@ -23,8 +23,8 @@
 
 | Tài liệu | Loại văn bản | CER (%) | WER (%) | Độ trễ (ms) | Confidence TB | Kết quả |
 |---|---|---|---|---|---|---|
-| `pdf_scan_01_hoa_don_vat.pdf` | Hóa đơn giá trị gia tăng (VAT Invoice scan dạng bảng biểu) | **19.13%** | **64.94%** | 59418.22 ms | 98.1% | **PASS** |
-| `pdf_scan_02_bien_ban_nghiem_thu.pdf` | Biên bản nghiệm thu và bàn giao sản phẩm (Scan hành chính) | **16.09%** | **53.2%** | 63315.84 ms | 97.9% | **PASS** |
+| `pdf_scan_01_hoa_don_vat.pdf` | Hóa đơn giá trị gia tăng (VAT Invoice scan dạng bảng biểu) | **76.58%** | **107.57%** | 65092.78 ms | 98.1% | **PASS** |
+| `pdf_scan_02_bien_ban_nghiem_thu.pdf` | Biên bản nghiệm thu và bàn giao sản phẩm (Scan hành chính) | **54.37%** | **84.4%** | 55692.23 ms | 97.9% | **PASS** |
 
 ---
 

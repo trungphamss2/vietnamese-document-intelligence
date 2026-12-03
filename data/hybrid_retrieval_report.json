@@ -1,13 +1,13 @@
 {
   "metadata": {
-    "timestamp": "2026-11-26 17:50:55",
+    "timestamp": "2026-12-03 19:03:07",
     "total_documents": 10,
-    "total_chunks": 105,
+    "total_chunks": 101,
     "total_queries": 16,
     "k": 5,
     "candidate_limit": 20,
     "rrf_k": 60,
-    "qdrant_mode": "embedded_in_memory",
+    "qdrant_mode": "docker_localhost_6333",
     "embedding_model": "BAAI/bge-m3",
     "reranker_model": "BAAI/bge-reranker-v2-m3",
     "vram_stats": {
@@ -26,12 +26,12 @@
       "recall_at_k": 48.44,
       "precision_at_k": 31.25,
       "mrr_at_k": 0.6719,
-      "ndcg_at_k": 0.516,
+      "ndcg_at_k": 0.5145,
       "top1_doc_accuracy": 68.75,
       "top3_doc_accuracy": 75.0,
-      "avg_latency_ms": 0.85,
-      "p50_latency_ms": 0.69,
-      "p95_latency_ms": 1.54
+      "avg_latency_ms": 0.35,
+      "p50_latency_ms": 0.28,
+      "p95_latency_ms": 0.58
     },
     "2_dense_only": {
       "label": "Dense Only (BGE-M3)",
@@ -40,24 +40,24 @@
       "precision_at_k": 41.25,
       "mrr_at_k": 0.6979,
       "ndcg_at_k": 0.5883,
-      "top1_doc_accuracy": 62.5,
-      "top3_doc_accuracy": 87.5,
-      "avg_latency_ms": 50.05,
-      "p50_latency_ms": 50.97,
-      "p95_latency_ms": 67.57
+      "top1_doc_accuracy": 68.75,
+      "top3_doc_accuracy": 93.75,
+      "avg_latency_ms": 49.84,
+      "p50_latency_ms": 45.63,
+      "p95_latency_ms": 68.43
     },
     "3_hybrid_rrf": {
       "label": "Hybrid Search (RRF)",
       "k": 5,
       "recall_at_k": 56.77,
       "precision_at_k": 37.5,
-      "mrr_at_k": 0.7937,
-      "ndcg_at_k": 0.6015,
+      "mrr_at_k": 0.7969,
+      "ndcg_at_k": 0.6024,
       "top1_doc_accuracy": 75.0,
       "top3_doc_accuracy": 87.5,
-      "avg_latency_ms": 53.7,
-      "p50_latency_ms": 54.06,
-      "p95_latency_ms": 68.76
+      "avg_latency_ms": 50.02,
+      "p50_latency_ms": 51.11,
+      "p95_latency_ms": 60.21
     },
     "4_hybrid_rerank": {
       "label": "Hybrid + Cross-Encoder Reranker",
@@ -68,9 +68,9 @@
       "ndcg_at_k": 0.6476,
       "top1_doc_accuracy": 93.75,
       "top3_doc_accuracy": 93.75,
-      "avg_latency_ms": 320.18,
-      "p50_latency_ms": 313.8,
-      "p95_latency_ms": 375.05
+      "avg_latency_ms": 295.02,
+      "p50_latency_ms": 280.92,
+      "p95_latency_ms": 362.96
     }
   },
   "per_query_details": [
@@ -82,14 +82,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
-          "top1_score": 16.1741,
+          "top1_score": 16.0924,
           "recall_at_k": 1.0,
           "precision_at_k": 0.4,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 0.8772,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 1.54
+          "latency_ms": 0.96
         },
         "2_dense_only": {
           "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
@@ -100,7 +100,7 @@
           "ndcg_at_k": 0.8772,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 50.75
+          "latency_ms": 64.11
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
@@ -111,7 +111,7 @@
           "ndcg_at_k": 0.6934,
           "doc_top1": false,
           "doc_top3": true,
-          "latency_ms": 76.56
+          "latency_ms": 50.78
         },
         "4_hybrid_rerank": {
           "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
@@ -122,7 +122,7 @@
           "ndcg_at_k": 0.6241,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 419.18
+          "latency_ms": 297.75
         }
       }
     },
@@ -134,14 +134,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
-          "top1_score": 23.5504,
+          "top1_score": 23.6726,
           "recall_at_k": 1.0,
           "precision_at_k": 0.2,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 0.88
+          "latency_ms": 0.34
         },
         "2_dense_only": {
           "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
@@ -152,7 +152,7 @@
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 42.64
+          "latency_ms": 41.97
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
@@ -163,7 +163,7 @@
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 49.44
+          "latency_ms": 58.92
         },
         "4_hybrid_rerank": {
           "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
@@ -174,7 +174,7 @@
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 360.34
+          "latency_ms": 296.77
         }
       }
     },
@@ -186,14 +186,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
-          "top1_score": 30.4998,
+          "top1_score": 30.5658,
           "recall_at_k": 1.0,
           "precision_at_k": 0.6,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 0.81
+          "latency_ms": 0.33
         },
         "2_dense_only": {
           "top1_filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
@@ -204,7 +204,7 @@
           "ndcg_at_k": 0.8855,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 53.1
+          "latency_ms": 41.74
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
@@ -215,7 +215,7 @@
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 36.41
+          "latency_ms": 53.5
         },
         "4_hybrid_rerank": {
           "top1_filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
@@ -226,7 +226,7 @@
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 351.42
+          "latency_ms": 281.24
         }
       }
     },
@@ -238,14 +238,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
-          "top1_score": 20.3801,
+          "top1_score": 20.5056,
           "recall_at_k": 0.3333,
           "precision_at_k": 0.2,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 0.95
+          "latency_ms": 0.29
         },
         "2_dense_only": {
           "top1_filename": "docx_02_de_xuat_du_an_rag.docx",
@@ -256,7 +256,7 @@
           "ndcg_at_k": 0.2961,
           "doc_top1": false,
           "doc_top3": true,
-          "latency_ms": 36.68
+          "latency_ms": 32.6
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
@@ -267,7 +267,7 @@
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 39.68
+          "latency_ms": 47.93
         },
         "4_hybrid_rerank": {
           "top1_filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
@@ -278,7 +278,7 @@
           "ndcg_at_k": 0.7039,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 325.83
+          "latency_ms": 275.54
         }
       }
     },
@@ -290,14 +290,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "pdf_scan_01_hoa_don_vat.pdf",
-          "top1_score": 14.7428,
+          "top1_score": 14.5561,
           "recall_at_k": 0.3333,
           "precision_at_k": 0.2,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 1.54
+          "latency_ms": 0.45
         },
         "2_dense_only": {
           "top1_filename": "pdf_scan_01_hoa_don_vat.pdf",
@@ -308,7 +308,7 @@
           "ndcg_at_k": 0.9469,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 41.04
+          "latency_ms": 39.19
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_scan_01_hoa_don_vat.pdf",
@@ -319,7 +319,7 @@
           "ndcg_at_k": 0.7039,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 48.22
+          "latency_ms": 37.72
         },
         "4_hybrid_rerank": {
           "top1_filename": "pdf_scan_01_hoa_don_vat.pdf",
@@ -330,7 +330,7 @@
           "ndcg_at_k": 0.7039,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 321.14
+          "latency_ms": 306.45
         }
       }
     },
@@ -342,14 +342,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
-          "top1_score": 18.6394,
+          "top1_score": 18.6278,
           "recall_at_k": 0.0,
           "precision_at_k": 0.0,
           "mrr_at_k": 0.0,
           "ndcg_at_k": 0.0,
           "doc_top1": false,
           "doc_top3": false,
-          "latency_ms": 1.4
+          "latency_ms": 0.46
         },
         "2_dense_only": {
           "top1_filename": "pdf_scan_01_hoa_don_vat.pdf",
@@ -360,7 +360,7 @@
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 66.16
+          "latency_ms": 50.36
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_scan_01_hoa_don_vat.pdf",
@@ -371,7 +371,7 @@
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 66.16
+          "latency_ms": 39.03
         },
         "4_hybrid_rerank": {
           "top1_filename": "pdf_scan_01_hoa_don_vat.pdf",
@@ -382,7 +382,7 @@
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 334.79
+          "latency_ms": 524.02
         }
       }
     },
@@ -394,14 +394,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
-          "top1_score": 15.8331,
+          "top1_score": 15.8496,
           "recall_at_k": 0.3333,
           "precision_at_k": 0.2,
           "mrr_at_k": 0.25,
           "ndcg_at_k": 0.2021,
           "doc_top1": false,
           "doc_top3": false,
-          "latency_ms": 0.62
+          "latency_ms": 0.26
         },
         "2_dense_only": {
           "top1_filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
@@ -412,7 +412,7 @@
           "ndcg_at_k": 0.0,
           "doc_top1": false,
           "doc_top3": false,
-          "latency_ms": 54.87
+          "latency_ms": 52.05
         },
         "3_hybrid_rrf": {
           "top1_filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
@@ -423,18 +423,18 @@
           "ndcg_at_k": 0.2961,
           "doc_top1": false,
           "doc_top3": true,
-          "latency_ms": 64.57
+          "latency_ms": 38.67
         },
         "4_hybrid_rerank": {
           "top1_filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf",
-          "top1_score": 0.8922,
+          "top1_score": 0.879,
           "recall_at_k": 0.3333,
           "precision_at_k": 0.2,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 288.45
+          "latency_ms": 244.97
         }
       }
     },
@@ -442,40 +442,40 @@
       "query_id": "Q08",
       "query": "Đánh giá tiêu chí kỹ thuật bàn giao hệ thống và chữ ký đại diện hai bên",
       "expected_domain": "bien_ban_nghiem_thu",
-      "relevant_chunks_count": 3,
+      "relevant_chunks_count": 2,
       "configs": {
         "1_bm25_only": {
           "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
-          "top1_score": 15.8638,
+          "top1_score": 16.2673,
           "recall_at_k": 0.0,
           "precision_at_k": 0.0,
           "mrr_at_k": 0.0,
           "ndcg_at_k": 0.0,
           "doc_top1": false,
           "doc_top3": false,
-          "latency_ms": 0.69
+          "latency_ms": 0.34
         },
         "2_dense_only": {
-          "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
-          "top1_score": 0.5544,
+          "top1_filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf",
+          "top1_score": 0.5626,
           "recall_at_k": 0.0,
           "precision_at_k": 0.0,
           "mrr_at_k": 0.0,
           "ndcg_at_k": 0.0,
-          "doc_top1": false,
-          "doc_top3": false,
-          "latency_ms": 51.19
+          "doc_top1": true,
+          "doc_top3": true,
+          "latency_ms": 68.34
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
-          "top1_score": 0.0315,
+          "top1_score": 0.0313,
           "recall_at_k": 0.0,
           "precision_at_k": 0.0,
           "mrr_at_k": 0.0,
           "ndcg_at_k": 0.0,
           "doc_top1": false,
           "doc_top3": false,
-          "latency_ms": 58.64
+          "latency_ms": 49.17
         },
         "4_hybrid_rerank": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
@@ -486,7 +486,7 @@
           "ndcg_at_k": 0.0,
           "doc_top1": false,
           "doc_top3": false,
-          "latency_ms": 258.12
+          "latency_ms": 280.61
         }
       }
     },
@@ -498,14 +498,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
-          "top1_score": 24.5144,
+          "top1_score": 24.4507,
           "recall_at_k": 1.0,
           "precision_at_k": 0.8,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 0.64
+          "latency_ms": 0.31
         },
         "2_dense_only": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
@@ -516,7 +516,7 @@
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 71.8
+          "latency_ms": 68.73
         },
         "3_hybrid_rrf": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
@@ -527,7 +527,7 @@
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 59.32
+          "latency_ms": 51.43
         },
         "4_hybrid_rerank": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
@@ -538,7 +538,7 @@
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 290.21
+          "latency_ms": 239.24
         }
       }
     },
@@ -550,14 +550,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
-          "top1_score": 23.8839,
+          "top1_score": 23.9905,
           "recall_at_k": 0.5,
           "precision_at_k": 0.6,
           "mrr_at_k": 0.5,
           "ndcg_at_k": 0.4913,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 0.49
+          "latency_ms": 0.22
         },
         "2_dense_only": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
@@ -568,7 +568,7 @@
           "ndcg_at_k": 0.6608,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 57.26
+          "latency_ms": 56.42
         },
         "3_hybrid_rrf": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
@@ -579,7 +579,7 @@
           "ndcg_at_k": 0.6608,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 53.13
+          "latency_ms": 56.58
         },
         "4_hybrid_rerank": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
@@ -590,7 +590,7 @@
           "ndcg_at_k": 0.6608,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 306.29
+          "latency_ms": 258.07
         }
       }
     },
@@ -602,14 +602,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "docx_02_de_xuat_du_an_rag.docx",
-          "top1_score": 33.577,
+          "top1_score": 33.1593,
           "recall_at_k": 0.3333,
           "precision_at_k": 0.2,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 0.64
+          "latency_ms": 0.27
         },
         "2_dense_only": {
           "top1_filename": "docx_02_de_xuat_du_an_rag.docx",
@@ -620,7 +620,7 @@
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 41.59
+          "latency_ms": 43.91
         },
         "3_hybrid_rrf": {
           "top1_filename": "docx_02_de_xuat_du_an_rag.docx",
@@ -631,7 +631,7 @@
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 47.77
+          "latency_ms": 56.01
         },
         "4_hybrid_rerank": {
           "top1_filename": "docx_02_de_xuat_du_an_rag.docx",
@@ -642,7 +642,7 @@
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 303.17
+          "latency_ms": 269.12
         }
       }
     },
@@ -654,14 +654,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "docx_02_de_xuat_du_an_rag.docx",
-          "top1_score": 16.8279,
+          "top1_score": 16.6844,
           "recall_at_k": 0.25,
           "precision_at_k": 0.4,
           "mrr_at_k": 0.5,
-          "ndcg_at_k": 0.3836,
+          "ndcg_at_k": 0.3601,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 0.69
+          "latency_ms": 0.27
         },
         "2_dense_only": {
           "top1_filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
@@ -672,7 +672,7 @@
           "ndcg_at_k": 0.5148,
           "doc_top1": false,
           "doc_top3": true,
-          "latency_ms": 62.37
+          "latency_ms": 47.16
         },
         "3_hybrid_rrf": {
           "top1_filename": "docx_02_de_xuat_du_an_rag.docx",
@@ -683,7 +683,7 @@
           "ndcg_at_k": 0.5087,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 52.22
+          "latency_ms": 40.22
         },
         "4_hybrid_rerank": {
           "top1_filename": "docx_02_de_xuat_du_an_rag.docx",
@@ -694,7 +694,7 @@
           "ndcg_at_k": 0.4704,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 298.1
+          "latency_ms": 274.06
         }
       }
     },
@@ -706,14 +706,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx",
-          "top1_score": 15.5956,
+          "top1_score": 15.5367,
           "recall_at_k": 0.0,
           "precision_at_k": 0.0,
           "mrr_at_k": 0.0,
           "ndcg_at_k": 0.0,
           "doc_top1": false,
           "doc_top3": false,
-          "latency_ms": 0.69
+          "latency_ms": 0.27
         },
         "2_dense_only": {
           "top1_filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
@@ -724,18 +724,18 @@
           "ndcg_at_k": 0.3156,
           "doc_top1": false,
           "doc_top3": true,
-          "latency_ms": 63.93
+          "latency_ms": 41.29
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
           "top1_score": 0.0323,
           "recall_at_k": 0.1667,
           "precision_at_k": 0.2,
-          "mrr_at_k": 0.2,
-          "ndcg_at_k": 0.1312,
+          "mrr_at_k": 0.25,
+          "ndcg_at_k": 0.1461,
           "doc_top1": false,
           "doc_top3": false,
-          "latency_ms": 56.62
+          "latency_ms": 44.33
         },
         "4_hybrid_rerank": {
           "top1_filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
@@ -746,7 +746,7 @@
           "ndcg_at_k": 0.8539,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 320.7
+          "latency_ms": 269.07
         }
       }
     },
@@ -758,14 +758,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx",
-          "top1_score": 14.5547,
+          "top1_score": 14.4801,
           "recall_at_k": 0.5,
           "precision_at_k": 0.6,
           "mrr_at_k": 0.5,
           "ndcg_at_k": 0.5148,
           "doc_top1": false,
           "doc_top3": true,
-          "latency_ms": 0.67
+          "latency_ms": 0.27
         },
         "2_dense_only": {
           "top1_filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx",
@@ -776,7 +776,7 @@
           "ndcg_at_k": 1.0,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 39.76
+          "latency_ms": 42.51
         },
         "3_hybrid_rrf": {
           "top1_filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx",
@@ -787,7 +787,7 @@
           "ndcg_at_k": 0.7227,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 54.99
+          "latency_ms": 64.09
         },
         "4_hybrid_rerank": {
           "top1_filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx",
@@ -798,7 +798,7 @@
           "ndcg_at_k": 0.8539,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 338.46
+          "latency_ms": 288.73
         }
       }
     },
@@ -810,14 +810,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
-          "top1_score": 15.6701,
+          "top1_score": 15.6919,
           "recall_at_k": 0.6667,
           "precision_at_k": 0.4,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 0.7654,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 0.65
+          "latency_ms": 0.27
         },
         "2_dense_only": {
           "top1_filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
@@ -828,7 +828,7 @@
           "ndcg_at_k": 0.6714,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 25.67
+          "latency_ms": 62.97
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
@@ -839,7 +839,7 @@
           "ndcg_at_k": 0.8855,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 56.79
+          "latency_ms": 56.39
         },
         "4_hybrid_rerank": {
           "top1_filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf",
@@ -850,7 +850,7 @@
           "ndcg_at_k": 0.4693,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 299.73
+          "latency_ms": 305.47
         }
       }
     },
@@ -862,14 +862,14 @@
       "configs": {
         "1_bm25_only": {
           "top1_filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf",
-          "top1_score": 38.2467,
+          "top1_score": 38.4138,
           "recall_at_k": 0.5,
           "precision_at_k": 0.2,
           "mrr_at_k": 1.0,
           "ndcg_at_k": 0.6131,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 0.67
+          "latency_ms": 0.28
         },
         "2_dense_only": {
           "top1_filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf",
@@ -880,7 +880,7 @@
           "ndcg_at_k": 0.3066,
           "doc_top1": false,
           "doc_top3": true,
-          "latency_ms": 41.93
+          "latency_ms": 44.11
         },
         "3_hybrid_rrf": {
           "top1_filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf",
@@ -891,7 +891,7 @@
           "ndcg_at_k": 0.6131,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 38.73
+          "latency_ms": 55.6
         },
         "4_hybrid_rerank": {
           "top1_filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf",
@@ -902,7 +902,7 @@
           "ndcg_at_k": 0.6131,
           "doc_top1": true,
           "doc_top3": true,
-          "latency_ms": 306.91
+          "latency_ms": 309.28
         }
       }
     }
