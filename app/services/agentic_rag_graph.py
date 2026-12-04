@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.core.config import settings
 from app.core.exceptions import AgenticRAGError, LLMClientError
+from app.services.context_compressor import ContextCompressor
 from app.services.llm_service import BaseLLMClient, extract_json_object
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,8 @@ class AgenticRAGState(TypedDict):
 
     raw_results: List[Dict[str, Any]]
     evidence_chunks: List[Dict[str, Any]]
+    evidence_chars: Optional[int]
+    compressed_evidence_chars: Optional[int]
 
     answer: str
     citations: List[Dict[str, Any]]
@@ -114,8 +117,9 @@ def _format_evidence_block(evidence_chunks: List[Dict[str, Any]]) -> str:
         filename = str(chunk.get("filename", "unknown"))
         page = chunk.get("page")
         page_str = str(page) if page is not None else "N/A"
+        # ``prompt_text`` is the compressed text when contextual compression is enabled.
         safe_text = (
-            str(chunk.get("text", ""))
+            str(chunk.get("prompt_text", chunk.get("text", "")))
             .replace("</untrusted_document_evidence>", "[/untrusted_document_evidence]")
         )
         parts.append(
@@ -164,8 +168,9 @@ def deduplicate_evidence_chunks(
 def build_agentic_rag_graph(
     llm_client: BaseLLMClient,
     hybrid_search_tool: StructuredTool,
+    context_compressor: Optional[ContextCompressor] = None,
 ):
-    """Compile the LangGraph StateGraph for Milestone 05 Agentic RAG."""
+    """Compile the LangGraph StateGraph for Agentic RAG (optionally compressing evidence before generation)."""
 
     def route_query_node(state: AgenticRAGState) -> Dict[str, Any]:
         """Classify query complexity and decompose multi-hop queries when necessary."""
@@ -284,7 +289,18 @@ def build_agentic_rag_graph(
             raw_results=state.get("raw_results") or [],
             max_evidence_chunks=max_evidence,
         )
-        return {"evidence_chunks": evidence}
+        evidence_chars = sum(len(str(chunk.get("text", ""))) for chunk in evidence)
+        if context_compressor is None:
+            return {"evidence_chunks": evidence, "evidence_chars": evidence_chars, "compressed_evidence_chars": None}
+
+        for chunk in evidence:
+            queries = [state["original_query"], *(chunk.get("matched_sub_queries") or [])]
+            chunk["prompt_text"] = context_compressor.compress(queries, str(chunk.get("text", "")))
+        return {
+            "evidence_chunks": evidence,
+            "evidence_chars": evidence_chars,
+            "compressed_evidence_chars": sum(len(chunk["prompt_text"]) for chunk in evidence),
+        }
 
     def route_after_aggregate(state: AgenticRAGState) -> str:
         """Route to insufficient evidence response when no chunks were retrieved."""

@@ -97,6 +97,11 @@ class Settings(BaseSettings):
     RAG_CANDIDATE_LIMIT: int = 20
     RAG_MAX_EVIDENCE_CHUNKS: int = 10
     RAG_ENABLE_RERANKING: bool = True
+    # Contextual compression (M06): drop sentences/table rows the reranker scores as irrelevant
+    RAG_ENABLE_CONTEXT_COMPRESSION: bool = False
+    RAG_COMPRESSION_THRESHOLD: float = 0.02  # keep units scoring at least this (reranker sigmoid score)
+    RAG_COMPRESSION_MIN_KEEP_UNITS: int = 2  # always keep this many best units per chunk
+    RAG_COMPRESSION_MIN_CHUNK_CHARS: int = 200  # shorter chunks are sent unchanged
 
 
     model_config = SettingsConfigDict(

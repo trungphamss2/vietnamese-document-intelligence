@@ -48,6 +48,7 @@ class _FakeService:
         metadata = SimpleNamespace(
             route="simple", sub_queries=[request.query], execution_time_ms=123.4,
             llm_calls=2, prompt_tokens=900, completion_tokens=60, total_tokens=960,
+            evidence_chars=1200, compressed_evidence_chars=800,
         )
         response = SimpleNamespace(
             answer=self._answer,
@@ -72,6 +73,7 @@ def test_evaluate_item_scores_answer_and_records_usage(evaluate_rag):
     assert row["evidence_retrieved"] == 1.0
     assert row["citation_precision"] == 1.0
     assert (row["latency_ms"], row["llm_calls"], row["total_tokens"]) == (123.4, 2, 960)
+    assert (row["evidence_chars"], row["compressed_evidence_chars"]) == (1200, 800)
 
 
 def test_evaluate_item_records_pipeline_errors_instead_of_crashing(evaluate_rag):
@@ -236,3 +238,16 @@ def test_estimate_llm_requests_counts_multi_hop_and_ragas(evaluate_rag):
 def test_openrouter_quota_lookup_only_for_openrouter(evaluate_rag):
     assert evaluate_rag.openrouter_free_quota("https://api.openai.com/v1", "sk-x") is None
     assert evaluate_rag.openrouter_free_quota("https://openrouter.ai/api/v1", None) is None
+
+
+def test_resume_rejects_report_made_with_a_different_compression_setting(evaluate_rag, tmp_path):
+    """Resuming must not mix compressed and uncompressed answers in one report."""
+    path = tmp_path / "rag_eval_report_baseline.json"
+    path.write_text(  # reports written before compression existed have no flag: they ran without it
+        json.dumps({"config": {"llm_model": "m:free"}, "results": [{"id": "S1", "correct_behaviour": True}]}),
+        encoding="utf-8",
+    )
+
+    assert set(evaluate_rag.load_previous_results(path, "m:free", context_compression=False)) == {"S1"}
+    with pytest.raises(SystemExit):
+        evaluate_rag.load_previous_results(path, "m:free", context_compression=True)

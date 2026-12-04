@@ -132,6 +132,8 @@ def evaluate_item(
         prompt_tokens=meta.prompt_tokens,
         completion_tokens=meta.completion_tokens,
         total_tokens=meta.total_tokens,
+        evidence_chars=meta.evidence_chars,
+        compressed_evidence_chars=meta.compressed_evidence_chars,
         cited_chunk_ids=[c.chunk_id for c in response.citations],
         retrieved_chunk_ids=[c["chunk_id"] for c in evidence_chunks],
     )
@@ -172,14 +174,26 @@ def run_items(
     return results, None
 
 
-def load_previous_results(path: Path, llm_model: str) -> Dict[str, Dict[str, Any]]:
-    """Successful rows of an earlier report for --resume (errored questions are run again)."""
+def load_previous_results(
+    path: Path, llm_model: str, context_compression: bool = False
+) -> Dict[str, Dict[str, Any]]:
+    """Successful rows of an earlier report for --resume (errored questions are run again).
+
+    The earlier report must come from the same LLM and compression setting, so one report never mixes runs.
+    """
     if not path.exists():
         return {}
     previous = json.loads(path.read_text(encoding="utf-8"))
-    previous_model = previous.get("config", {}).get("llm_model")
+    previous_config = previous.get("config", {})
+    previous_model = previous_config.get("llm_model")
     if previous_model != llm_model:
         _fail(f"{path.name} was produced with LLM '{previous_model}', not '{llm_model}'; use another --tag.")
+    previous_compression = bool(previous_config.get("context_compression", False))
+    if previous_compression != context_compression:
+        _fail(
+            f"{path.name} was produced with RAG_ENABLE_CONTEXT_COMPRESSION={previous_compression}, "
+            f"but it is now {context_compression}; use another --tag."
+        )
     return {r["id"]: r for r in previous.get("results", []) if not r.get("error")}
 
 
@@ -223,7 +237,7 @@ def write_reports(report: Dict[str, Any], out_dir: Path, tag: str) -> None:
         f"# Agentic RAG Evaluation Report ({tag})",
         "",
         f"- **Date**: {cfg['timestamp']}  |  **Commit**: `{cfg['git_commit']}`  |  **Dataset**: v{cfg['dataset_version']} ({cfg['items_evaluated']} questions)",
-        f"- **LLM**: `{cfg['llm_model']}`  |  **top_k**: {cfg['top_k']}  |  **reranking**: {cfg['enable_reranking']}  |  **RAGAS**: {cfg['ragas_model'] or 'off'}",
+        f"- **LLM**: `{cfg['llm_model']}`  |  **top_k**: {cfg['top_k']}  |  **reranking**: {cfg['enable_reranking']}  |  **compression**: {cfg.get('context_compression', False)}  |  **RAGAS**: {cfg['ragas_model'] or 'off'}",
         "",
         "## Behaviour",
         "",
@@ -315,7 +329,11 @@ def main() -> None:
         )
 
     report_path = args.output_dir / f"rag_eval_report_{args.tag}.json"
-    previous = load_previous_results(report_path, llm_client.model) if args.resume else {}
+    previous = (
+        load_previous_results(report_path, llm_client.model, settings.RAG_ENABLE_CONTEXT_COMPRESSION)
+        if args.resume
+        else {}
+    )
     selected = items
     items = [i for i in selected if i.id not in previous]
     if previous:
@@ -361,6 +379,7 @@ def main() -> None:
             "top_k": settings.RAG_DEFAULT_TOP_K,
             "candidate_limit": settings.RAG_CANDIDATE_LIMIT,
             "enable_reranking": settings.RAG_ENABLE_RERANKING,
+            "context_compression": settings.RAG_ENABLE_CONTEXT_COMPRESSION,
             "max_evidence_chunks": settings.RAG_MAX_EVIDENCE_CHUNKS,
             "ragas_model": ragas_scorer.model if ragas_scorer else None,
             "wall_time_s": round(time.perf_counter() - started, 1),

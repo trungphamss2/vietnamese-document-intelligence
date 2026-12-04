@@ -14,6 +14,7 @@ from app.schemas.rag import (
     RAGQueryResponse,
 )
 from app.services.agentic_rag_graph import AgenticRAGState, build_agentic_rag_graph
+from app.services.context_compressor import ContextCompressor, get_context_compressor
 from app.services.hybrid_search_service import HybridSearchService, get_hybrid_search_service
 from app.services.llm_service import (
     BaseLLMClient,
@@ -33,9 +34,12 @@ class AgenticRAGService:
         self,
         llm_client: Optional[BaseLLMClient] = None,
         hybrid_search_service: Optional[HybridSearchService] = None,
+        context_compressor: Optional[ContextCompressor] = None,
     ) -> None:
         self._llm_client = llm_client
         self._hybrid_search_service = hybrid_search_service
+        # None means "use settings": a compressor is built only when RAG_ENABLE_CONTEXT_COMPRESSION is on.
+        self._context_compressor = context_compressor
         self._compiled_graph = None
 
     @property
@@ -56,6 +60,7 @@ class AgenticRAGService:
             self._compiled_graph = build_agentic_rag_graph(
                 llm_client=UsageCountingLLMClient(self.llm_client),
                 hybrid_search_tool=hybrid_tool,
+                context_compressor=self._context_compressor or get_context_compressor(),
             )
         return self._compiled_graph
 
@@ -95,6 +100,8 @@ class AgenticRAGService:
             "executed_queries": [],
             "raw_results": [],
             "evidence_chunks": [],
+            "evidence_chars": None,
+            "compressed_evidence_chars": None,
             "answer": "",
             "citations": [],
             "cited_chunk_ids": [],
@@ -135,6 +142,8 @@ class AgenticRAGService:
             insufficient_evidence=insufficient,
             validation_passed=bool(final_state.get("validation_passed", False)),
             execution_time_ms=duration_ms,
+            evidence_chars=final_state.get("evidence_chars"),
+            compressed_evidence_chars=final_state.get("compressed_evidence_chars"),
             **usage.as_metadata(),
         )
 

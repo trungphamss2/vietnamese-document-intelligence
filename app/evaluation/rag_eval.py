@@ -180,6 +180,8 @@ _MEAN_FIELDS = (
     "latency_ms",
     "total_tokens",
     "llm_calls",
+    "evidence_chars",
+    "compressed_evidence_chars",
 )
 
 

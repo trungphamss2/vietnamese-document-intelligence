@@ -30,7 +30,7 @@ This repository provides an end-to-end, modular pipeline that:
 | **Milestone 03** | Intelligent Chunking, BGE-M3 FP16 Embedding & Qdrant | **COMPLETED** |
 | **Milestone 04** | Hybrid Retrieval (Dense Vector + BM25) & Cross-Encoder Reranking | **COMPLETED** |
 | **Milestone 05** | Agentic RAG Pipeline with LangGraph & Multi-Hop Reasoning | **COMPLETED** |
-| **Milestone 06** | Contextual Compression, Guardrails & Evaluation (RAGAS / TruLens) | *Upcoming* |
+| **Milestone 06** | Contextual Compression, Guardrails & Evaluation (RAGAS / TruLens) | *In progress* |
 | **Milestone 07** | Scalable Asynchronous Queue & Distributed Processing (Redis / Celery) | *Upcoming* |
 | **Milestone 08** | Production Observability, Tracing & Containerized Deployment | *Upcoming* |
 
@@ -177,6 +177,7 @@ vietnamese-document-intelligence/
 │   ├── services/
 │   │   ├── __init__.py               # Service layer exports
 │   │   ├── agentic_rag_graph.py      # LangGraph StateGraph workflow, nodes & conditional routing (M05)
+│   │   ├── context_compressor.py     # Reranker-based sentence/row compression of evidence (M06)
 │   │   ├── agentic_rag_service.py    # High-level Agentic RAG service decoupled from FastAPI routes (M05)
 │   │   ├── bm25_service.py           # BM25 sparse retrieval, Vietnamese NFC tokenizer & persistence (M04)
 │   │   ├── document_parser.py        # Unified ingestion coordinator for PDF, DOCX, XLSX
@@ -225,6 +226,7 @@ vietnamese-document-intelligence/
 │   ├── test_agentic_rag.py           # LangGraph routing, multi-hop tools, citations & /rag/query API (M05)
 │   ├── test_bm25.py                  # BM25 indexing, persistence, Vietnamese tokenization & deletion
 │   ├── test_chunking.py              # Intelligent chunking & table header preservation
+│   ├── test_context_compression.py   # Contextual compression units, fallbacks & LangGraph wiring (M06)
 │   ├── test_document_parser.py       # Native PDF, DOCX, XLSX parsing
 │   ├── test_documents_api.py         # /documents/parse endpoints & validation
 │   ├── test_embedding.py             # BGE-M3 FP16, CPU fallback, numerical consistency
@@ -358,6 +360,10 @@ Copy-Item .env.example .env
 | `RAG_CANDIDATE_LIMIT` | `20` | Default per-retriever candidate pool in hybrid tool calls |
 | `RAG_MAX_EVIDENCE_CHUNKS` | `10` | Maximum deduplicated chunks passed to answer generation |
 | `RAG_ENABLE_RERANKING` | `True` | Default Cross-Encoder reranking flag inside RAG retrieval |
+| `RAG_ENABLE_CONTEXT_COMPRESSION` | `False` | Send only the evidence sentences/table rows the reranker finds relevant to the LLM |
+| `RAG_COMPRESSION_THRESHOLD` | `0.02` | Minimum reranker score (0–1) for a sentence or row to be kept |
+| `RAG_COMPRESSION_MIN_KEEP_UNITS` | `2` | Best-scoring units always kept per chunk, whatever their score |
+| `RAG_COMPRESSION_MIN_CHUNK_CHARS` | `200` | Chunks shorter than this are sent unchanged |
 
 ### LLM Provider Setup (OpenAI or Local vLLM)
 
@@ -780,12 +786,14 @@ curl.exe -X POST "http://127.0.0.1:8000/rag/query" `
     "llm_calls": 2,
     "prompt_tokens": 2310,
     "completion_tokens": 185,
-    "total_tokens": 2495
+    "total_tokens": 2495,
+    "evidence_chars": 3120,
+    "compressed_evidence_chars": null
   }
 }
 ```
 
-`llm_calls` counts the chat completions made for the query (router + generation, plus retries and follow-up hops). The token fields are the provider-reported `usage` totals and are `null` when the provider does not report usage.
+`llm_calls` counts the chat completions made for the query (router + generation, plus retries and follow-up hops). The token fields are the provider-reported `usage` totals and are `null` when the provider does not report usage. `evidence_chars` is the size of the retrieved evidence text; `compressed_evidence_chars` is what was actually sent to the LLM when contextual compression is enabled (`null` when it is off).
 
 **Error Responses**: Returns `400` for blank queries, `422` for empty/invalid JSON payloads, `502` on upstream LLM provider errors, and `504` on LLM timeouts. Private chain-of-thought is never exposed.
 
@@ -962,7 +970,24 @@ python scripts/evaluate_rag.py --resume            # continue after a daily quot
 
 The script waits `--delay` seconds (default 3) between questions, prints the remaining OpenRouter free quota before starting, stops cleanly when the provider quota is exhausted (saving the finished questions), and `--resume` re-runs only the missing or failed questions with the same model.
 
-**Status**: the evaluation harness is in place, but the **baseline has not been measured yet** because no LLM endpoint was configured in the development environment. Each question costs at least 2 LLM calls (more for multi-hop), and `--ragas` adds several judge calls per answered question.
+**Status (2026-12-04)**: the baseline is **partially measured**: 21 of 47 questions (S01–S21, all `simple` questions over native documents) with `nvidia/nemotron-3.5-super-vl:free` on OpenRouter, without RAGAS, before the free daily quota (50 requests) ran out. On those 21 questions behaviour, fact recall, evidence retrieved and evidence cited were all 100% and citation precision 90.5% (4 answers cited one extra chunk); mean latency about 10 s and about 2,950 tokens per question. These are the easiest questions in the set, so the numbers do **not** describe the whole pipeline: scanned, multi-hop and unanswerable questions are still pending (`--resume`). Each question costs at least 2 LLM calls (more for multi-hop), and `--ragas` adds several judge calls per answered question.
+
+### 6. Contextual Compression (Milestone 06)
+
+With `RAG_ENABLE_CONTEXT_COMPRESSION=True`, each evidence chunk is split into units (sentences for prose, rows for tables) and the existing `bge-reranker-v2-m3` scores every unit against the question and the sub-queries that retrieved the chunk. Units scoring at least `RAG_COMPRESSION_THRESHOLD`, plus the `RAG_COMPRESSION_MIN_KEEP_UNITS` best units, are sent to the LLM; table titles and header rows are always kept, and removed sentences are marked with `…`. Only the generation prompt is compressed: citations, excerpts and the evidence returned for evaluation keep the original chunk text. If scoring fails, the chunk is sent uncompressed. It is **off by default** so the Milestone 05 baseline stays comparable.
+
+Single line breaks are not treated as sentence boundaries, because PDF text breaks lines inside sentences and between a table label and its values (e.g. `7. Lợi nhuận sau thuế (NPAT)` / `5.680` / `10.664`); such chunks are therefore compressed little or not at all.
+
+Offline calibration (2026-12-04, no LLM): top-5 hybrid results for the 40 answerable questions of the evaluation set, scored against the question only, checking whether each evidence anchor survives compression:
+
+| Threshold | Min. kept units | Evidence anchors kept | Evidence text sent |
+| ---: | ---: | ---: | ---: |
+| 0.01 | 1 | 44 / 44 | 71.3% |
+| **0.02** | **2** | **44 / 44** | **87.3%** |
+| 0.02 | 1 | 42 / 44 (M07, M08 lost) | 70.3% |
+| 0.10 | 2 | 44 / 44 | 86.8% |
+
+The default (0.02 / 2) keeps every evidence anchor and removes about 13% of the evidence text. Keeping only one unit per chunk saves about 30%, and at threshold 0.01 it still kept every anchor here, but the margin is thin: at 0.02 it already dropped the evidence of two multi-hop questions, so the default stays conservative. The effect on answer quality and tokens has **not been measured with an LLM yet**: run `python scripts/evaluate_rag.py --tag compression` with compression enabled and compare it with the baseline report (`--resume` refuses to mix runs with different compression settings).
 
 ---
 
@@ -1015,10 +1040,13 @@ pytest -v tests/test_regressions_audit.py
 
 # 12. RAG evaluation set, scoring and LLM usage tracking (Milestone 06 preparation)
 pytest -v tests/test_rag_eval.py tests/test_evaluate_rag_script.py tests/test_llm_usage.py
+
+# 13. Contextual compression (Milestone 06)
+pytest -v tests/test_context_compression.py
 ```
 
 > [!NOTE]
-> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **189 passed** across all 15 test modules with Qdrant running on `localhost:6333`.
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **202 passed** across all 16 test modules with Qdrant running on `localhost:6333`.
 
 ---
 
@@ -1031,7 +1059,7 @@ pytest -v tests/test_rag_eval.py tests/test_evaluate_rag_script.py tests/test_ll
 5. **Native-PDF tables are not reconstructed**: only the OCR path rebuilds tables and 2-column reading order. Digital PDF pages are extracted as one text block per page, so tables inside native PDFs reach the chunker as flowing text and do not get table-aware chunking (DOCX and XLSX tables do).
 6. **Layout heuristics**: heading, table and 2-column detection for OCR pages is geometric/regex based (e.g. a 2-cell row is a table only when one cell is short), and was validated on synthetic lines and 2 scanned documents, not on a broad corpus.
 7. **Authentication is opt-in**: set `API_KEY` to require an `X-API-Key` header on every route except `/health`; when it is unset the API is open (a warning is logged at startup) and `CORS_ALLOW_ORIGINS` defaults to `["*"]`. Set both before exposing the service, since `/rag/query` spends the configured LLM key and `DELETE /documents/{id}` removes data.
-8. **External LLM Dependency & Pending End-to-End RAG Baseline**: `POST /rag/query` requires an active OpenAI-compatible API key (`LLM_API_KEY`) or local vLLM server (`LLM_BASE_URL`). Milestone 05 correctness is verified via deterministic mocked LangGraph and API tests. The end-to-end evaluation set and harness (`scripts/evaluate_rag.py`, RAGAS optional) exist, but the baseline has not been run against a real LLM yet.
+8. **External LLM Dependency & Pending End-to-End RAG Baseline**: `POST /rag/query` requires an active OpenAI-compatible API key (`LLM_API_KEY`) or local vLLM server (`LLM_BASE_URL`). Milestone 05 correctness is verified via deterministic mocked LangGraph and API tests. The end-to-end evaluation set and harness (`scripts/evaluate_rag.py`, RAGAS optional) exist, but the baseline has only been run for 21 of the 47 questions so far (free-tier daily LLM quota).
 9. **OCR Reading Order on Invoice-Style Scans**: the layout heuristics can place a page's blocks in a different order from the visual reading order (for example the header/seller block after the line-item table in `pdf_scan_01_hoa_don_vat.pdf`). This inflates CER/WER against ground truth (65.83% / 94.24% overall on the demo scans) and splits related content across chunks, although retrieval benchmarks still reach 93.75% Top-1 with reranking.
 
 ---
@@ -1074,8 +1102,8 @@ pytest -v tests/test_rag_eval.py tests/test_evaluate_rag_script.py tests/test_ll
 - [ ] **Milestone 06: Contextual Compression, Guardrails & Evaluation**
 
   - [x] Preparation: per-request LLM token/call tracking, 47-question evaluation set with anchor-based evidence, `scripts/evaluate_rag.py` harness with optional RAGAS metrics
-  - [ ] Baseline measurement of the Milestone 05 pipeline against a real LLM
-  - [ ] Sentence-level contextual compression for retrieved chunks
+  - [ ] Baseline measurement of the Milestone 05 pipeline against a real LLM (21/47 questions done)
+  - [x] Sentence-level contextual compression for retrieved chunks (off by default; LLM evaluation pending)
   - [ ] Hallucination detection guardrails and factuality checking
   - [ ] Automated RAG evaluation pipeline using RAGAS (TruLens deferred unless needed)
 

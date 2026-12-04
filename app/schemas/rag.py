@@ -71,6 +71,12 @@ class RAGExecutionMetadata(BaseModel):
     total_tokens: Optional[int] = Field(
         default=None, ge=0, description="Total tokens reported by the LLM provider (None if not reported)"
     )
+    evidence_chars: Optional[int] = Field(
+        default=None, ge=0, description="Characters of evidence text retrieved for generation"
+    )
+    compressed_evidence_chars: Optional[int] = Field(
+        default=None, ge=0, description="Characters of evidence sent to the LLM after compression (None if off)"
+    )
 
 
 class RAGQueryResponse(BaseModel):
