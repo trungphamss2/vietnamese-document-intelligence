@@ -375,6 +375,16 @@ Credentials are never hardcoded; configure your `.env` before calling `POST /rag
   LLM_API_KEY=""
   LLM_MODEL="Qwen/Qwen2.5-7B-Instruct"
   ```
+- **OpenRouter free models** (no charge for model ids ending in `:free`):
+  ```ini
+  LLM_BASE_URL="https://openrouter.ai/api/v1"
+  LLM_API_KEY="sk-or-your-key-here"
+  LLM_MODEL="nvidia/nemotron-3.5-super-vl:free"
+  LLM_MAX_TOKENS=4096
+  ```
+  Free models are shared and limited: an account that never bought credits gets 50 free requests per day, and individual free models are often rate-limited upstream (HTTP 429), so availability changes over time. Reasoning models such as Nemotron can spend the whole token budget on reasoning and return an empty answer, hence the larger `LLM_MAX_TOKENS`. Prompts sent to free endpoints may be logged by the provider: use them for the synthetic demo data, not for confidential documents.
+
+The LLM client retries HTTP 429 using the provider's `Retry-After` delay, and stops immediately with `LLMRateLimitError` when the provider reports an exhausted daily quota.
 
 ### Model Download & Caching
 
@@ -947,7 +957,10 @@ The set is a draft written from the demo documents and should be reviewed before
 python scripts/index_demo_dataset.py               # index the demo documents into Qdrant + BM25
 python scripts/evaluate_rag.py --ids S01,M01,U01   # smoke test (a few LLM calls)
 python scripts/evaluate_rag.py --ragas             # full baseline -> data/rag_eval_report_baseline.{json,md}
+python scripts/evaluate_rag.py --resume            # continue after a daily quota stopped the run
 ```
+
+The script waits `--delay` seconds (default 3) between questions, prints the remaining OpenRouter free quota before starting, stops cleanly when the provider quota is exhausted (saving the finished questions), and `--resume` re-runs only the missing or failed questions with the same model.
 
 **Status**: the evaluation harness is in place, but the **baseline has not been measured yet** because no LLM endpoint was configured in the development environment. Each question costs at least 2 LLM calls (more for multi-hop), and `--ragas` adds several judge calls per answered question.
 
@@ -1005,7 +1018,7 @@ pytest -v tests/test_rag_eval.py tests/test_evaluate_rag_script.py tests/test_ll
 ```
 
 > [!NOTE]
-> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **179 passed** across all 15 test modules with Qdrant running on `localhost:6333`.
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **189 passed** across all 15 test modules with Qdrant running on `localhost:6333`.
 
 ---
 

@@ -10,9 +10,12 @@ Usage:
   python scripts/evaluate_rag.py --ragas              # + LLM-judged RAGAS metrics
   python scripts/evaluate_rag.py --ids S01,M03,U01    # a subset (smoke test)
   python scripts/evaluate_rag.py --tag compression    # compare runs by tag
+  python scripts/evaluate_rag.py --resume             # continue a run stopped by a daily quota
 
 Writes data/rag_eval_report_<tag>.json and .md. Every question costs LLM calls (router + generation,
-more for multi-hop); --ragas adds several judge calls per answered question.
+more for multi-hop); --ragas adds several judge calls per answered question. When the provider reports
+an exhausted quota (e.g. OpenRouter's 50 free requests/day) the run stops, saves what it has, and
+--resume continues with the remaining questions later.
 """
 
 import argparse
@@ -21,13 +24,15 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+import httpx
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.core.config import settings  # noqa: E402
-from app.core.exceptions import LLMClientError  # noqa: E402
+from app.core.exceptions import LLMClientError, LLMRateLimitError  # noqa: E402
 from app.evaluation.rag_eval import (  # noqa: E402
     DEFAULT_DATASET_PATH,
     RAGEvalItem,
@@ -36,6 +41,7 @@ from app.evaluation.rag_eval import (  # noqa: E402
     resolve_evidence,
     score_item,
 )
+from app.schemas.chunk import HybridSearchRequest  # noqa: E402
 from app.schemas.rag import RAGQueryRequest  # noqa: E402
 from app.services.agentic_rag_service import AgenticRAGService  # noqa: E402
 from app.services.bm25_service import BM25Service  # noqa: E402
@@ -92,6 +98,14 @@ def evaluate_item(
     evidence_sets = resolve_evidence(item, chunks)
     try:
         response, evidence_chunks = service.answer_query_with_evidence(RAGQueryRequest(query=item.question))
+    except LLMRateLimitError as exc:
+        if exc.quota_exhausted:
+            raise  # stop the whole run; retrying other questions would fail the same way
+        return {
+            "id": item.id, "type": item.type, "source_type": item.source_type,
+            "answered": False, "correct_behaviour": False,
+            "error": f"{type(exc).__name__}: {exc}"[:500],
+        }
     except Exception as exc:
         return {
             "id": item.id, "type": item.type, "source_type": item.source_type,
@@ -132,6 +146,62 @@ def evaluate_item(
             )
         )
     return row
+
+
+def run_items(
+    service: Any,
+    items: List[RAGEvalItem],
+    chunks: List[Dict[str, Any]],
+    ragas_scorer: Any,
+    delay_seconds: float = 0.0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """Evaluate items in order; stop early (returning the reason) when the provider quota is exhausted."""
+    results: List[Dict[str, Any]] = []
+    for n, item in enumerate(items, start=1):
+        if n > 1 and delay_seconds > 0:
+            sleep(delay_seconds)  # stay under per-minute rate limits
+        try:
+            row = evaluate_item(service, item, chunks, ragas_scorer)
+        except LLMRateLimitError as exc:
+            print(f"[STOP] {exc}")
+            return results, str(exc)
+        results.append(row)
+        status = "ERROR" if row.get("error") else ("ok" if row.get("correct_behaviour") else "WRONG")
+        print(f"  [{n}/{len(items)}] {item.id} ({item.type}): {status}", flush=True)
+    return results, None
+
+
+def load_previous_results(path: Path, llm_model: str) -> Dict[str, Dict[str, Any]]:
+    """Successful rows of an earlier report for --resume (errored questions are run again)."""
+    if not path.exists():
+        return {}
+    previous = json.loads(path.read_text(encoding="utf-8"))
+    previous_model = previous.get("config", {}).get("llm_model")
+    if previous_model != llm_model:
+        _fail(f"{path.name} was produced with LLM '{previous_model}', not '{llm_model}'; use another --tag.")
+    return {r["id"]: r for r in previous.get("results", []) if not r.get("error")}
+
+
+def estimate_llm_requests(items: List[RAGEvalItem], ragas: bool) -> int:
+    """Rough request count: router + generation (multi-hop ~2 more), RAGAS ~5 judge calls per answerable."""
+    pipeline = sum(4 if i.type == "multi_hop" else 2 for i in items)
+    judge = 5 * sum(1 for i in items if i.type != "unanswerable") if ragas else 0
+    return pipeline + judge
+
+
+def openrouter_free_quota(base_url: str, api_key: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Today's free-model request quota for an OpenRouter key, or None for other providers/errors."""
+    if "openrouter.ai" not in base_url or not api_key:
+        return None
+    try:
+        response = httpx.get(
+            f"{base_url.rstrip('/')}/key", headers={"Authorization": f"Bearer {api_key}"}, timeout=20
+        )
+        response.raise_for_status()
+        return (response.json().get("data") or {}).get("free_model_daily_requests")
+    except Exception:
+        return None
 
 
 def _pct(value: Optional[float]) -> str:
@@ -207,6 +277,8 @@ def main() -> None:
     parser.add_argument("--ragas", action="store_true", help="Add LLM-judged RAGAS metrics")
     parser.add_argument("--ragas-model", help="Judge model for RAGAS (default: LLM_MODEL)")
     parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "data")
+    parser.add_argument("--delay", type=float, default=3.0, help="Seconds to wait between questions (rate limits)")
+    parser.add_argument("--resume", action="store_true", help="Skip questions already answered in this tag's report")
     args = parser.parse_args()
 
     dataset = load_eval_dataset(args.dataset)
@@ -242,15 +314,35 @@ def main() -> None:
             api_key=settings.LLM_API_KEY,
         )
 
+    report_path = args.output_dir / f"rag_eval_report_{args.tag}.json"
+    previous = load_previous_results(report_path, llm_client.model) if args.resume else {}
+    selected = items
+    items = [i for i in selected if i.id not in previous]
+    if previous:
+        print(f"Resuming: {len(previous)} questions already done, {len(items)} remaining.")
+
+    needed = estimate_llm_requests(items, ragas=bool(ragas_scorer))
+    quota = openrouter_free_quota(settings.LLM_BASE_URL, settings.LLM_API_KEY)
+    if quota and llm_client.model.endswith(":free"):
+        remaining = quota.get("remaining")
+        print(f"OpenRouter free requests today: {quota.get('used')}/{quota.get('limit')} used, {remaining} left; "
+              f"this run needs about {needed}.")
+        if remaining is not None and remaining <= 0:
+            _fail("No free requests left today. Run again with --resume after the daily reset.")
+        if remaining is not None and remaining < needed:
+            print("[WARNING] Not enough quota for the whole run: it will stop when the quota runs out; "
+                  "continue later with --resume.")
+
     service = AgenticRAGService(llm_client=llm_client)
+    # Load the embedding and reranker models before timing anything, so the first question's latency
+    # does not include model loading (no LLM call is made here).
+    service.hybrid_search_service.search_hybrid(HybridSearchRequest(query="khởi động", top_k=1))
     print(f"Evaluating {len(items)} questions with LLM '{llm_client.model}'...")
-    results = []
     started = time.perf_counter()
-    for n, item in enumerate(items, start=1):
-        row = evaluate_item(service, item, chunks, ragas_scorer)
-        results.append(row)
-        status = "ERROR" if row.get("error") else ("ok" if row.get("correct_behaviour") else "WRONG")
-        print(f"  [{n}/{len(items)}] {item.id} ({item.type}): {status}", flush=True)
+    new_results, stop_reason = run_items(service, items, chunks, ragas_scorer, delay_seconds=args.delay)
+    by_id = {**previous, **{r["id"]: r for r in new_results}}
+    results = [by_id[i.id] for i in selected if i.id in by_id]
+    remaining_ids = [i.id for i in selected if i.id not in by_id]
 
     unresolved = [(r["id"], r["unresolved_anchors"]) for r in results if r.get("unresolved_anchors")]
     if unresolved:
@@ -262,7 +354,8 @@ def main() -> None:
             "git_commit": _git_commit(),
             "dataset": str(args.dataset),
             "dataset_version": dataset.version,
-            "items_evaluated": len(items),
+            "items_evaluated": len(results),
+            "items_selected": len(selected),
             "llm_model": llm_client.model,
             "llm_base_url_is_local": llm_client._is_local_endpoint(),
             "top_k": settings.RAG_DEFAULT_TOP_K,
@@ -271,11 +364,18 @@ def main() -> None:
             "max_evidence_chunks": settings.RAG_MAX_EVIDENCE_CHUNKS,
             "ragas_model": ragas_scorer.model if ragas_scorer else None,
             "wall_time_s": round(time.perf_counter() - started, 1),
+            "complete": not remaining_ids,
+            "stop_reason": stop_reason,
+            "remaining_ids": remaining_ids,
         },
         "summary": aggregate_results(results),
         "results": results,
     }
     write_reports(report, args.output_dir, args.tag)
+    if remaining_ids:
+        print(f"[INCOMPLETE] {len(remaining_ids)} questions not evaluated yet. Continue later with: "
+              f"python scripts/evaluate_rag.py --tag {args.tag} --resume"
+              + (" --ragas" if ragas_scorer else ""))
 
 
 if __name__ == "__main__":

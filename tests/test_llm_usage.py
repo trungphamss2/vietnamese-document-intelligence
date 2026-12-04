@@ -172,3 +172,93 @@ def test_usage_trackers_are_isolated_between_concurrent_requests():
         t.join()
 
     assert results == {"a": 30, "b": 3000}
+
+
+# --- rate limiting (HTTP 429) --------------------------------------------------------------------
+
+import pytest  # noqa: E402
+
+from app.core.exceptions import LLMRateLimitError  # noqa: E402
+from app.services import llm_service  # noqa: E402
+
+_DAILY_QUOTA_BODY = {
+    "error": {"code": 429, "message": "Rate limit exceeded: free-models-per-day. Add credits to unlock more."}
+}
+
+
+def _scripted_client(responses, max_retries=2):
+    queue = list(responses)
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return queue.pop(0)
+
+    client = OpenAICompatibleLLMClient(
+        base_url="https://openrouter.ai/api/v1",
+        api_key="sk-test",
+        model="m:free",
+        max_retries=max_retries,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    return client, calls
+
+
+@pytest.fixture
+def sleeps(monkeypatch):
+    recorded = []
+    monkeypatch.setattr(llm_service.time, "sleep", lambda s: recorded.append(s))
+    return recorded
+
+
+def test_daily_quota_429_stops_immediately_without_retrying(sleeps):
+    client, calls = _scripted_client([httpx.Response(429, json=_DAILY_QUOTA_BODY)] * 3)
+
+    with pytest.raises(LLMRateLimitError) as exc:
+        client.chat_completion([{"role": "user", "content": "x"}])
+
+    assert exc.value.quota_exhausted is True
+    assert "free-models-per-day" in str(exc.value)
+    assert calls["n"] == 1
+    assert sleeps == []
+
+
+def test_transient_429_waits_for_retry_after_then_succeeds(sleeps):
+    client, calls = _scripted_client(
+        [
+            httpx.Response(429, headers={"Retry-After": "7"}, json={"error": {"message": "Rate limit exceeded"}}),
+            httpx.Response(200, json=_completion("ok", None)),
+        ]
+    )
+
+    assert client.chat_completion([{"role": "user", "content": "x"}]) == "ok"
+    assert calls["n"] == 2
+    assert sleeps == [7.0]
+
+
+def test_persistent_429_raises_rate_limit_error_with_provider_message(sleeps):
+    body = {"error": {"message": "Rate limit exceeded: free-models-per-min"}}
+    client, calls = _scripted_client([httpx.Response(429, json=body)] * 3, max_retries=2)
+
+    with pytest.raises(LLMRateLimitError) as exc:
+        client.chat_completion([{"role": "user", "content": "x"}])
+
+    assert exc.value.quota_exhausted is False
+    assert "free-models-per-min" in str(exc.value)
+    assert calls["n"] == 3
+    assert len(sleeps) == 2 and all(5 <= s <= 30 for s in sleeps)
+
+
+def test_http_errors_include_the_provider_error_message(sleeps):
+    client, _ = _scripted_client([httpx.Response(404, json={"error": {"message": "No endpoints found for m:free"}})])
+
+    with pytest.raises(llm_service.LLMClientError, match="No endpoints found"):
+        client.chat_completion([{"role": "user", "content": "x"}])
+
+
+def test_empty_content_error_explains_token_limit_reached_while_reasoning(sleeps):
+    body = {"choices": [{"message": {"content": None, "reasoning": "long thoughts"}, "finish_reason": "length"}]}
+    client, _ = _scripted_client([httpx.Response(200, json=body)])
+
+    with pytest.raises(llm_service.LLMClientError, match="finish_reason=length.*reasoning.*LLM_MAX_TOKENS"):
+        client.chat_completion([{"role": "user", "content": "x"}])

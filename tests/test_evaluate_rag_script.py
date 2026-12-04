@@ -160,3 +160,79 @@ def test_ragas_scorer_reports_judge_failures_per_metric():
     )
     assert result["faithfulness"] is None and result["factual_correctness"] is None
     assert set(result["ragas_errors"]) == {"faithfulness", "context_recall", "factual_correctness"}
+
+
+# --- quota handling and resume -----------------------------------------------------------------
+
+from app.core.exceptions import LLMRateLimitError  # noqa: E402
+
+
+class _QuotaAfter:
+    """Answers the first ``ok_calls`` questions, then reports an exhausted provider quota."""
+
+    def __init__(self, ok_calls: int, quota_exhausted: bool = True):
+        self.ok_calls, self.quota_exhausted, self.calls = ok_calls, quota_exhausted, 0
+        self._ok = _FakeService("850.000.000 VNĐ", False, ["c1"], ["c1"])
+
+    def answer_query_with_evidence(self, request):
+        self.calls += 1
+        if self.calls > self.ok_calls:
+            raise LLMRateLimitError("free-models-per-day", quota_exhausted=self.quota_exhausted)
+        return self._ok.answer_query_with_evidence(request)
+
+
+def test_run_items_stops_on_exhausted_quota_and_keeps_finished_rows(evaluate_rag):
+    items = [_item(id=f"S{n}") for n in range(1, 5)]
+    service = _QuotaAfter(ok_calls=2)
+    sleeps = []
+
+    results, stop = evaluate_rag.run_items(service, items, _CHUNKS, None, delay_seconds=3, sleep=sleeps.append)
+
+    assert [r["id"] for r in results] == ["S1", "S2"]
+    assert "free-models-per-day" in stop
+    assert service.calls == 3  # no further questions after the quota error
+    assert sleeps == [3, 3]
+
+
+def test_run_items_records_transient_rate_limit_as_error_and_continues(evaluate_rag):
+    items = [_item(id="S1"), _item(id="S2")]
+    service = _QuotaAfter(ok_calls=0, quota_exhausted=False)
+
+    results, stop = evaluate_rag.run_items(service, items, _CHUNKS, None)
+
+    assert stop is None
+    assert [r["id"] for r in results] == ["S1", "S2"]
+    assert all("LLMRateLimitError" in r["error"] for r in results)
+
+
+def test_load_previous_results_skips_errors_and_rejects_other_models(evaluate_rag, tmp_path):
+    path = tmp_path / "rag_eval_report_x.json"
+    path.write_text(
+        json.dumps(
+            {
+                "config": {"llm_model": "m:free"},
+                "results": [{"id": "S1", "correct_behaviour": True}, {"id": "S2", "error": "boom"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert set(evaluate_rag.load_previous_results(path, "m:free")) == {"S1"}
+    assert evaluate_rag.load_previous_results(tmp_path / "missing.json", "m:free") == {}
+    with pytest.raises(SystemExit):
+        evaluate_rag.load_previous_results(path, "another-model")
+
+
+def test_estimate_llm_requests_counts_multi_hop_and_ragas(evaluate_rag):
+    items = [
+        _item(id="S1"),
+        _item(id="M1", type="multi_hop"),
+        _item(id="U1", type="unanswerable", expected_facts=[], evidence=[]),
+    ]
+    assert evaluate_rag.estimate_llm_requests(items, ragas=False) == 2 + 4 + 2
+    assert evaluate_rag.estimate_llm_requests(items, ragas=True) == 8 + 5 * 2
+
+
+def test_openrouter_quota_lookup_only_for_openrouter(evaluate_rag):
+    assert evaluate_rag.openrouter_free_quota("https://api.openai.com/v1", "sk-x") is None
+    assert evaluate_rag.openrouter_free_quota("https://openrouter.ai/api/v1", None) is None

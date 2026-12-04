@@ -1,0 +1,793 @@
+{
+  "config": {
+    "timestamp": "2026-12-04 20:26:11",
+    "git_commit": "f561aa6",
+    "dataset": "D:\\rag\\vietnamese-document-intelligence\\data\\ground_truth\\rag_eval_dataset.json",
+    "dataset_version": "1.0-draft",
+    "items_evaluated": 21,
+    "items_selected": 47,
+    "llm_model": "nvidia/nemotron-3.5-super-vl:free",
+    "llm_base_url_is_local": false,
+    "top_k": 5,
+    "candidate_limit": 20,
+    "enable_reranking": true,
+    "max_evidence_chunks": 10,
+    "ragas_model": null,
+    "wall_time_s": 277.7,
+    "complete": false,
+    "stop_reason": "LLM provider quota exhausted (HTTP 429): Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day: https://openrouter.ai/settings/credits?utm_source=api&utm_campaign=free_daily_limit",
+    "remaining_ids": [
+      "S22",
+      "S23",
+      "S24",
+      "S25",
+      "SC01",
+      "SC02",
+      "SC03",
+      "SC04",
+      "SC05",
+      "SC06",
+      "M01",
+      "M02",
+      "M03",
+      "M04",
+      "M05",
+      "M06",
+      "M07",
+      "M08",
+      "M09",
+      "U01",
+      "U02",
+      "U03",
+      "U04",
+      "U05",
+      "U06",
+      "U07"
+    ]
+  },
+  "summary": {
+    "overall": {
+      "count": 21,
+      "correct_behaviour_rate": 1.0,
+      "mean_fact_recall": 1.0,
+      "mean_evidence_retrieved": 1.0,
+      "mean_evidence_cited": 1.0,
+      "mean_citation_precision": 0.9048,
+      "mean_latency_ms": 10063.211,
+      "mean_total_tokens": 2950.619,
+      "mean_llm_calls": 2
+    },
+    "by_type": {
+      "simple": {
+        "count": 21,
+        "correct_behaviour_rate": 1.0,
+        "mean_fact_recall": 1.0,
+        "mean_evidence_retrieved": 1.0,
+        "mean_evidence_cited": 1.0,
+        "mean_citation_precision": 0.9048,
+        "mean_latency_ms": 10063.211,
+        "mean_total_tokens": 2950.619,
+        "mean_llm_calls": 2
+      }
+    },
+    "by_source_type": {
+      "native": {
+        "count": 21,
+        "correct_behaviour_rate": 1.0,
+        "mean_fact_recall": 1.0,
+        "mean_evidence_retrieved": 1.0,
+        "mean_evidence_cited": 1.0,
+        "mean_citation_precision": 0.9048,
+        "mean_latency_ms": 10063.211,
+        "mean_total_tokens": 2950.619,
+        "mean_llm_calls": 2
+      }
+    },
+    "false_refusal_rate": 0.0,
+    "unsupported_answer_rate": null,
+    "errors": 0
+  },
+  "results": [
+    {
+      "id": "S01",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Theo quy chế nội bộ, khối kỹ thuật và R&D được làm việc từ xa tối đa bao nhiêu ngày mỗi tuần?",
+      "answer": "Theo quy chế nội bộ, khối kỹ thuật và R&D được làm việc từ xa tối đa 02 ngày mỗi tuần.",
+      "route": "simple",
+      "sub_queries": [
+        "Theo quy chế nội bộ, khối kỹ thuật và R&D được làm việc từ xa tối đa bao nhiêu ngày mỗi tuần?"
+      ],
+      "latency_ms": 7669.55,
+      "llm_calls": 2,
+      "prompt_tokens": 1558,
+      "completion_tokens": 805,
+      "total_tokens": 2363,
+      "cited_chunk_ids": [
+        "10446ce6-42e1-4807-bfde-796c8710a964"
+      ],
+      "retrieved_chunk_ids": [
+        "10446ce6-42e1-4807-bfde-796c8710a964",
+        "512db07b-b1f7-4e0e-9213-e8cc7898c4ec",
+        "0c8c6ad8-345b-4d23-9451-cfcf76f0c88d",
+        "ab62d131-ba4a-4eac-b161-44b1e6140653",
+        "4587245e-8c83-4f69-8a9f-523d4fb9996e"
+      ]
+    },
+    {
+      "id": "S02",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Mức lương cơ bản của chức danh Senior AI Engineer (Level 3) là bao nhiêu?",
+      "answer": "Mức lương cơ bản của chức danh Senior AI Engineer (Level 3) là 40.000.000 - 60.000.000 VND.",
+      "route": "simple",
+      "sub_queries": [
+        "Mức lương cơ bản của chức danh Senior AI Engineer (Level 3) là bao nhiêu?"
+      ],
+      "latency_ms": 7759.68,
+      "llm_calls": 2,
+      "prompt_tokens": 2075,
+      "completion_tokens": 659,
+      "total_tokens": 2734,
+      "cited_chunk_ids": [
+        "7a60b7d4-f420-4b55-80e3-092b6d362360"
+      ],
+      "retrieved_chunk_ids": [
+        "7a60b7d4-f420-4b55-80e3-092b6d362360",
+        "29532ef0-dfef-4ce7-8f23-4d9b062f588e",
+        "b30d36cd-17b4-402d-ad9d-d11cdbe7e471",
+        "f96bd190-c2b3-49af-9d76-da83af68d065",
+        "a5cfc080-6b3c-4381-8b33-1f73e4709ff4"
+      ]
+    },
+    {
+      "id": "S03",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 0.5,
+      "unresolved_anchors": 0,
+      "question": "Quy chế quản lý nội bộ và chính sách đãi ngộ nhân tài AI có hiệu lực từ ngày nào?",
+      "answer": "Quy chế Quản lý nội bộ và Chính sách đãi ngộ nhân tài AI có hiệu lực thi hành kể từ ngày 01 tháng 01 năm 2026.",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Quy chế quản lý nội bộ có hiệu lực từ ngày nào?",
+        "Chính sách đãi ngộ nhân tài AI có hiệu lực từ ngày nào?"
+      ],
+      "latency_ms": 13503.26,
+      "llm_calls": 2,
+      "prompt_tokens": 2123,
+      "completion_tokens": 1536,
+      "total_tokens": 3659,
+      "cited_chunk_ids": [
+        "fbe0a1d4-0940-497a-87e1-444fbed01bd9",
+        "0c8c6ad8-345b-4d23-9451-cfcf76f0c88d"
+      ],
+      "retrieved_chunk_ids": [
+        "fbe0a1d4-0940-497a-87e1-444fbed01bd9",
+        "1b0b19bf-86b9-449b-9b4a-3f034a507691",
+        "0c8c6ad8-345b-4d23-9451-cfcf76f0c88d",
+        "46314d1b-75d8-40eb-af62-8f7f3744d75f",
+        "512db07b-b1f7-4e0e-9213-e8cc7898c4ec",
+        "bcac80e9-ca68-40d5-8dd9-5b8e0eafdb22",
+        "4587245e-8c83-4f69-8a9f-523d4fb9996e",
+        "ab62d131-ba4a-4eac-b161-44b1e6140653"
+      ]
+    },
+    {
+      "id": "S04",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Mức thưởng cho thành tích tối ưu hiệu năng pipeline (giảm 30% latency phản hồi API) là bao nhiêu?",
+      "answer": "20.000.000 VND",
+      "route": "simple",
+      "sub_queries": [
+        "Mức thưởng cho thành tích tối ưu hiệu năng pipeline (giảm 30% latency phản hồi API) là bao nhiêu?"
+      ],
+      "latency_ms": 6367.08,
+      "llm_calls": 2,
+      "prompt_tokens": 1904,
+      "completion_tokens": 634,
+      "total_tokens": 2538,
+      "cited_chunk_ids": [
+        "ddcda7a7-82f1-4090-942d-ba69eb05e582"
+      ],
+      "retrieved_chunk_ids": [
+        "ddcda7a7-82f1-4090-942d-ba69eb05e582",
+        "97d19034-0c93-4bce-88f9-7b627d68c101",
+        "9655fd7f-c16b-4418-919a-d24ec00dfccf",
+        "6214cb91-29bb-497c-8b38-c155537d350d",
+        "acb7f8c4-8a58-4181-9116-405a7aaa8647"
+      ]
+    },
+    {
+      "id": "S05",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Trong bản đề xuất dự án RAG, chi phí ước tính mỗi tháng cho GPU Inference Server là bao nhiêu?",
+      "answer": "35.000.000 VND",
+      "route": "simple",
+      "sub_queries": [
+        "Trong bản đề xuất dự án RAG, chi phí ước tính mỗi tháng cho GPU Inference Server là bao nhiêu?"
+      ],
+      "latency_ms": 6850.3,
+      "llm_calls": 2,
+      "prompt_tokens": 2112,
+      "completion_tokens": 571,
+      "total_tokens": 2683,
+      "cited_chunk_ids": [
+        "4ea02430-aa21-4285-b227-c8ad11592276"
+      ],
+      "retrieved_chunk_ids": [
+        "4ea02430-aa21-4285-b227-c8ad11592276",
+        "b30d36cd-17b4-402d-ad9d-d11cdbe7e471",
+        "a5cfc080-6b3c-4381-8b33-1f73e4709ff4",
+        "a3b6ab75-5c29-42a9-84de-9be98d389fbc",
+        "b135fb58-1c6a-4530-8017-e73b6993de99"
+      ]
+    },
+    {
+      "id": "S06",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Theo bản đề xuất dự án, Milestone 04 có tên giai đoạn là gì và thời hạn khi nào?",
+      "answer": "Milestone 04 có tên giai đoạn là \"LangGraph RAG Engine\" và thời hạn là Tháng 02/2027.",
+      "route": "simple",
+      "sub_queries": [
+        "Theo bản đề xuất dự án, Milestone 04 có tên giai đoạn là gì và thời hạn khi nào?"
+      ],
+      "latency_ms": 5452.75,
+      "llm_calls": 2,
+      "prompt_tokens": 1468,
+      "completion_tokens": 512,
+      "total_tokens": 1980,
+      "cited_chunk_ids": [
+        "db3f250b-0a88-462f-8b75-482b667b750b"
+      ],
+      "retrieved_chunk_ids": [
+        "db3f250b-0a88-462f-8b75-482b667b750b",
+        "ba7b7768-003c-439f-b7dc-5b3f749b2aca",
+        "adeb7df8-cfd8-41fd-b07b-f5902d45d467",
+        "3482ced8-b95d-4d95-9eef-56bba78ee259",
+        "4e0e1091-99a0-4e23-94dc-b1477a10f23b"
+      ]
+    },
+    {
+      "id": "S07",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Bản đề xuất dự án cho rằng nền tảng giúp tiết kiệm bao nhiêu phần trăm thời gian xử lý hồ sơ thủ tục?",
+      "answer": "70%",
+      "route": "simple",
+      "sub_queries": [
+        "Bản đề xuất dự án cho rằng nền tảng giúp tiết kiệm bao nhiêu phần trăm thời gian xử lý hồ sơ thủ tục?"
+      ],
+      "latency_ms": 7194.11,
+      "llm_calls": 2,
+      "prompt_tokens": 1528,
+      "completion_tokens": 605,
+      "total_tokens": 2133,
+      "cited_chunk_ids": [
+        "b5a81dc7-f9a7-413c-b9a6-39cb3c4e94df"
+      ],
+      "retrieved_chunk_ids": [
+        "b5a81dc7-f9a7-413c-b9a6-39cb3c4e94df",
+        "b492069a-cf0c-412a-9a44-a5d37ee76d9d",
+        "c1e9bc11-cea6-4a76-a363-5b894c09ce44",
+        "372b574c-6527-467b-a20c-a33f46aeddeb",
+        "594cbe6a-cf56-449f-a3d9-8a89401ee69d"
+      ]
+    },
+    {
+      "id": "S08",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Tổng giá trị hợp đồng dịch vụ công nghệ thông tin số 102/2026/HĐDV-AI là bao nhiêu?",
+      "answer": "Tổng giá trị hợp đồng dịch vụ công nghệ thông tin số 102/2026/HĐDV-AI là 850.000.000 VNĐ (Tám trăm năm mươi triệu đồng chẵn), giá đã bao gồm thuế GTGT 10%.",
+      "route": "simple",
+      "sub_queries": [
+        "Tổng giá trị hợp đồng dịch vụ công nghệ thông tin số 102/2026/HĐDV-AI là bao nhiêu?"
+      ],
+      "latency_ms": 6352.89,
+      "llm_calls": 2,
+      "prompt_tokens": 1993,
+      "completion_tokens": 729,
+      "total_tokens": 2722,
+      "cited_chunk_ids": [
+        "c04f8460-f4c5-4b88-96bf-5fed8e50bab1"
+      ],
+      "retrieved_chunk_ids": [
+        "a3b6ab75-5c29-42a9-84de-9be98d389fbc",
+        "a5cfc080-6b3c-4381-8b33-1f73e4709ff4",
+        "f4226b64-f6ef-4c85-9363-855b69a2e945",
+        "2216d795-039d-4197-a48e-dd44f97e89bc",
+        "c04f8460-f4c5-4b88-96bf-5fed8e50bab1"
+      ]
+    },
+    {
+      "id": "S09",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Đợt thanh toán thứ 2 của hợp đồng dịch vụ CNTT là bao nhiêu tiền và được thanh toán khi nào?",
+      "answer": "Đợt thanh toán thứ 2 là 340.000.000 VNĐ (40% giá trị hợp đồng), được thanh toán sau khi Bên B bàn giao Milestone 01 (Pipeline & API).",
+      "route": "simple",
+      "sub_queries": [
+        "Đợt thanh toán thứ 2 của hợp đồng dịch vụ CNTT là bao nhiêu tiền và được thanh toán khi nào?"
+      ],
+      "latency_ms": 13121.97,
+      "llm_calls": 2,
+      "prompt_tokens": 1789,
+      "completion_tokens": 1037,
+      "total_tokens": 2826,
+      "cited_chunk_ids": [
+        "97d19034-0c93-4bce-88f9-7b627d68c101"
+      ],
+      "retrieved_chunk_ids": [
+        "97d19034-0c93-4bce-88f9-7b627d68c101",
+        "e1a8ee47-ac64-4ccf-b1f4-0755c70e6da0",
+        "6214cb91-29bb-497c-8b38-c155537d350d",
+        "171668c5-1eb8-4c32-9d85-03012d5c1d99",
+        "c04f8460-f4c5-4b88-96bf-5fed8e50bab1"
+      ]
+    },
+    {
+      "id": "S10",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Bên B cam kết bảo hành, vá lỗi miễn phí trong bao lâu theo hợp đồng dịch vụ CNTT?",
+      "answer": "Bên B cam kết bảo hành, vá lỗi miễn phí trong thời gian 12 tháng kể từ ngày ký biên bản nghiệm thu.",
+      "route": "simple",
+      "sub_queries": [
+        "Bên B cam kết bảo hành, vá lỗi miễn phí trong bao lâu theo hợp đồng dịch vụ CNTT?"
+      ],
+      "latency_ms": 8185.51,
+      "llm_calls": 2,
+      "prompt_tokens": 1986,
+      "completion_tokens": 764,
+      "total_tokens": 2750,
+      "cited_chunk_ids": [
+        "5d8349e6-dd41-4d96-8574-6b7695420b87"
+      ],
+      "retrieved_chunk_ids": [
+        "5d8349e6-dd41-4d96-8574-6b7695420b87",
+        "171668c5-1eb8-4c32-9d85-03012d5c1d99",
+        "6214cb91-29bb-497c-8b38-c155537d350d",
+        "1b0b19bf-86b9-449b-9b4a-3f034a507691",
+        "97d19034-0c93-4bce-88f9-7b627d68c101"
+      ]
+    },
+    {
+      "id": "S11",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Hợp đồng dịch vụ CNTT quy định giới hạn dung lượng upload tối đa cho mỗi file là bao nhiêu?",
+      "answer": "Giới hạn dung lượng upload tối đa cho mỗi file là 20 MB.",
+      "route": "simple",
+      "sub_queries": [
+        "Hợp đồng dịch vụ CNTT quy định giới hạn dung lượng upload tối đa cho mỗi file là bao nhiêu?"
+      ],
+      "latency_ms": 12059.05,
+      "llm_calls": 2,
+      "prompt_tokens": 2128,
+      "completion_tokens": 630,
+      "total_tokens": 2758,
+      "cited_chunk_ids": [
+        "192f41b6-3061-40b6-b449-6c4e8601e67d"
+      ],
+      "retrieved_chunk_ids": [
+        "192f41b6-3061-40b6-b449-6c4e8601e67d",
+        "373e8661-aaea-4ddb-8ce0-858d1d88b3bd",
+        "2216d795-039d-4197-a48e-dd44f97e89bc",
+        "a3b6ab75-5c29-42a9-84de-9be98d389fbc",
+        "1b0b19bf-86b9-449b-9b4a-3f034a507691"
+      ]
+    },
+    {
+      "id": "S12",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Doanh thu thuần bán hàng quý 3/2026 của Công ty Cổ phần Công nghệ Thông minh Việt là bao nhiêu?",
+      "answer": "58.200 triệu VND",
+      "route": "simple",
+      "sub_queries": [
+        "Doanh thu thuần bán hàng quý 3/2026 của Công ty Cổ phần Công nghệ Thông minh Việt là bao nhiêu?"
+      ],
+      "latency_ms": 12346.34,
+      "llm_calls": 2,
+      "prompt_tokens": 2051,
+      "completion_tokens": 914,
+      "total_tokens": 2965,
+      "cited_chunk_ids": [
+        "a8ba30bf-1fa5-4204-8ab7-67447b59e331"
+      ],
+      "retrieved_chunk_ids": [
+        "a8ba30bf-1fa5-4204-8ab7-67447b59e331",
+        "4aa66706-77f0-4e18-aca6-ede1f7a702d7",
+        "9329c71c-f7ef-4504-b1f6-49b869934f44",
+        "c70ce751-1568-41e5-b629-a493fda9945b",
+        "4fd50fde-eb64-46c4-a94d-f2fc7e400bff"
+      ]
+    },
+    {
+      "id": "S13",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 0.5,
+      "unresolved_anchors": 0,
+      "question": "Lợi nhuận sau thuế (NPAT) quý 3/2026 trong báo cáo tài chính là bao nhiêu?",
+      "answer": "10.664 triệu VND",
+      "route": "simple",
+      "sub_queries": [
+        "Lợi nhuận sau thuế (NPAT) quý 3/2026 trong báo cáo tài chính là bao nhiêu?"
+      ],
+      "latency_ms": 10200.85,
+      "llm_calls": 2,
+      "prompt_tokens": 2089,
+      "completion_tokens": 1177,
+      "total_tokens": 3266,
+      "cited_chunk_ids": [
+        "a8ba30bf-1fa5-4204-8ab7-67447b59e331",
+        "4fd50fde-eb64-46c4-a94d-f2fc7e400bff"
+      ],
+      "retrieved_chunk_ids": [
+        "a8ba30bf-1fa5-4204-8ab7-67447b59e331",
+        "4fd50fde-eb64-46c4-a94d-f2fc7e400bff",
+        "4aa66706-77f0-4e18-aca6-ede1f7a702d7",
+        "c70ce751-1568-41e5-b629-a493fda9945b",
+        "01bdd7ef-9cee-4d78-8149-8567a4a7a54b"
+      ]
+    },
+    {
+      "id": "S14",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Mục tiêu doanh thu quý 4/2026 trong báo cáo tài chính quý là bao nhiêu?",
+      "answer": "Mục tiêu doanh thu Quý 4 năm 2026 là đạt 75.000 triệu VND (tăng trưởng 28.8% so với Quý 3).",
+      "route": "simple",
+      "sub_queries": [
+        "Mục tiêu doanh thu quý 4/2026 trong báo cáo tài chính quý là bao nhiêu?"
+      ],
+      "latency_ms": 7105.52,
+      "llm_calls": 2,
+      "prompt_tokens": 2162,
+      "completion_tokens": 677,
+      "total_tokens": 2839,
+      "cited_chunk_ids": [
+        "4aa66706-77f0-4e18-aca6-ede1f7a702d7"
+      ],
+      "retrieved_chunk_ids": [
+        "4aa66706-77f0-4e18-aca6-ede1f7a702d7",
+        "a8ba30bf-1fa5-4204-8ab7-67447b59e331",
+        "4fd50fde-eb64-46c4-a94d-f2fc7e400bff",
+        "01bdd7ef-9cee-4d78-8149-8567a4a7a54b",
+        "a3b6ab75-5c29-42a9-84de-9be98d389fbc"
+      ]
+    },
+    {
+      "id": "S15",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 0.5,
+      "unresolved_anchors": 0,
+      "question": "Biên lợi nhuận gộp của khối dịch vụ phần mềm trong quý 3/2026 đạt mức bao nhiêu?",
+      "answer": "48.5%",
+      "route": "simple",
+      "sub_queries": [
+        "Biên lợi nhuận gộp của khối dịch vụ phần mềm trong quý 3/2026 đạt mức bao nhiêu?"
+      ],
+      "latency_ms": 30517.41,
+      "llm_calls": 2,
+      "prompt_tokens": 1987,
+      "completion_tokens": 3678,
+      "total_tokens": 5665,
+      "cited_chunk_ids": [
+        "594cbe6a-cf56-449f-a3d9-8a89401ee69d",
+        "a8ba30bf-1fa5-4204-8ab7-67447b59e331"
+      ],
+      "retrieved_chunk_ids": [
+        "594cbe6a-cf56-449f-a3d9-8a89401ee69d",
+        "a8ba30bf-1fa5-4204-8ab7-67447b59e331",
+        "4aa66706-77f0-4e18-aca6-ede1f7a702d7",
+        "a3b6ab75-5c29-42a9-84de-9be98d389fbc",
+        "c70ce751-1568-41e5-b629-a493fda9945b"
+      ]
+    },
+    {
+      "id": "S16",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 0.5,
+      "unresolved_anchors": 0,
+      "question": "Giá thuê gói Chuyên nghiệp (Pro Tier) trong bảng báo giá dịch vụ cloud là bao nhiêu mỗi tháng?",
+      "answer": "24.000.000 VND/tháng (chưa bao gồm VAT 10%).",
+      "route": "simple",
+      "sub_queries": [
+        "Giá thuê gói Chuyên nghiệp (Pro Tier) trong bảng báo giá dịch vụ cloud là bao nhiêu mỗi tháng?"
+      ],
+      "latency_ms": 15802.93,
+      "llm_calls": 2,
+      "prompt_tokens": 2047,
+      "completion_tokens": 2074,
+      "total_tokens": 4121,
+      "cited_chunk_ids": [
+        "373e8661-aaea-4ddb-8ce0-858d1d88b3bd",
+        "9ddda832-039a-4cfb-9aad-a76226b2d186"
+      ],
+      "retrieved_chunk_ids": [
+        "373e8661-aaea-4ddb-8ce0-858d1d88b3bd",
+        "b135fb58-1c6a-4530-8017-e73b6993de99",
+        "9ddda832-039a-4cfb-9aad-a76226b2d186",
+        "9efdb068-cef0-432d-865f-8c648c576711",
+        "3ea741f3-2272-476e-8243-068b162fd1f0"
+      ]
+    },
+    {
+      "id": "S17",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Khách hàng ký hợp đồng dịch vụ cloud 12 tháng được hưởng ưu đãi gì?",
+      "answer": "Khách hàng ký hợp đồng dịch vụ cloud 12 tháng được giảm ngay 20% tổng giá trị thanh toán và miễn phí 01 tháng sử dụng dịch vụ hạ tầng.",
+      "route": "simple",
+      "sub_queries": [
+        "Khách hàng ký hợp đồng dịch vụ cloud 12 tháng được hưởng ưu đãi gì?"
+      ],
+      "latency_ms": 7748.8,
+      "llm_calls": 2,
+      "prompt_tokens": 2085,
+      "completion_tokens": 787,
+      "total_tokens": 2872,
+      "cited_chunk_ids": [
+        "6214cb91-29bb-497c-8b38-c155537d350d"
+      ],
+      "retrieved_chunk_ids": [
+        "6214cb91-29bb-497c-8b38-c155537d350d",
+        "a3b6ab75-5c29-42a9-84de-9be98d389fbc",
+        "171668c5-1eb8-4c32-9d85-03012d5c1d99",
+        "373e8661-aaea-4ddb-8ce0-858d1d88b3bd",
+        "b30d36cd-17b4-402d-ad9d-d11cdbe7e471"
+      ]
+    },
+    {
+      "id": "S18",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Đơn giá dịch vụ cộng thêm một GPU NVIDIA H100 mỗi tháng là bao nhiêu?",
+      "answer": "Đơn giá dịch vụ cộng thêm một GPU NVIDIA H100 (01 GPU 80GB SXM5) là 42.000.000 VND/tháng.",
+      "route": "simple",
+      "sub_queries": [
+        "Đơn giá dịch vụ cộng thêm một GPU NVIDIA H100 mỗi tháng là bao nhiêu?"
+      ],
+      "latency_ms": 6742.86,
+      "llm_calls": 2,
+      "prompt_tokens": 2060,
+      "completion_tokens": 644,
+      "total_tokens": 2704,
+      "cited_chunk_ids": [
+        "9efdb068-cef0-432d-865f-8c648c576711"
+      ],
+      "retrieved_chunk_ids": [
+        "9efdb068-cef0-432d-865f-8c648c576711",
+        "b30d36cd-17b4-402d-ad9d-d11cdbe7e471",
+        "9ddda832-039a-4cfb-9aad-a76226b2d186",
+        "a3b6ab75-5c29-42a9-84de-9be98d389fbc",
+        "4ea02430-aa21-4285-b227-c8ad11592276"
+      ]
+    },
+    {
+      "id": "S19",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Theo bản tin công nghệ, Hybrid Search nâng Recall@5 lên bao nhiêu so với chỉ dùng vector search?",
+      "answer": "Theo bản tin, Hybrid Search giúp nâng Recall@5 lên 94.2%, vượt trội so với mức 78.5% khi chỉ sử dụng vector search đơn thuần (tăng khoảng 15.7 điểm phần trăm).",
+      "route": "simple",
+      "sub_queries": [
+        "Theo bản tin công nghệ, Hybrid Search nâng Recall@5 lên bao nhiêu so với chỉ dùng vector search?"
+      ],
+      "latency_ms": 8495.39,
+      "llm_calls": 2,
+      "prompt_tokens": 1813,
+      "completion_tokens": 871,
+      "total_tokens": 2684,
+      "cited_chunk_ids": [
+        "36fbf982-6fc3-4a8a-b2e8-c4519cb72c0f"
+      ],
+      "retrieved_chunk_ids": [
+        "36fbf982-6fc3-4a8a-b2e8-c4519cb72c0f",
+        "bdc41d75-eef9-41d0-a993-3497af105396",
+        "db3f250b-0a88-462f-8b75-482b667b750b",
+        "a5cfc080-6b3c-4381-8b33-1f73e4709ff4",
+        "85c820f9-e749-4b13-a086-44be7f1c8a4f"
+      ]
+    },
+    {
+      "id": "S20",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Pipeline trích xuất tự động đã rút ngắn thời gian thẩm định hợp đồng vay vốn tại các ngân hàng thương mại như thế nào?",
+      "answer": "Pipeline trích xuất tự động đã giúp rút ngắn thời gian thẩm định hợp đồng vay vốn tại các ngân hàng thương mại từ 48 giờ xuống chỉ còn dưới 15 phút.",
+      "route": "simple",
+      "sub_queries": [
+        "Pipeline trích xuất tự động đã rút ngắn thời gian thẩm định hợp đồng vay vốn tại các ngân hàng thương mại như thế nào?"
+      ],
+      "latency_ms": 11117.88,
+      "llm_calls": 2,
+      "prompt_tokens": 1838,
+      "completion_tokens": 1220,
+      "total_tokens": 3058,
+      "cited_chunk_ids": [
+        "3430f428-95d7-4c6e-bc4a-cb290a6c496c"
+      ],
+      "retrieved_chunk_ids": [
+        "3430f428-95d7-4c6e-bc4a-cb290a6c496c",
+        "9636d2b6-f6da-4f7b-850b-4921086191c2",
+        "594cbe6a-cf56-449f-a3d9-8a89401ee69d",
+        "97d19034-0c93-4bce-88f9-7b627d68c101",
+        "acb7f8c4-8a58-4181-9116-405a7aaa8647"
+      ]
+    },
+    {
+      "id": "S21",
+      "type": "simple",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Ngân sách được duyệt cho dự án DA-05 là bao nhiêu?",
+      "answer": "Ngân sách được duyệt cho dự án DA-05 là 1.200.000.000 VND.",
+      "route": "simple",
+      "sub_queries": [
+        "Ngân sách được duyệt cho dự án DA-05 là bao nhiêu?"
+      ],
+      "latency_ms": 6733.3,
+      "llm_calls": 2,
+      "prompt_tokens": 1978,
+      "completion_tokens": 665,
+      "total_tokens": 2643,
+      "cited_chunk_ids": [
+        "422495df-0947-4e45-b8f7-729e16f871b3"
+      ],
+      "retrieved_chunk_ids": [
+        "422495df-0947-4e45-b8f7-729e16f871b3",
+        "a5cfc080-6b3c-4381-8b33-1f73e4709ff4",
+        "f5affd22-1a09-4b94-86d6-d8e97a0816fc",
+        "281fb0d4-fc33-418d-9e91-3b7bc1e52f3f",
+        "3ea741f3-2272-476e-8243-068b162fd1f0"
+      ]
+    }
+  ]
+}

@@ -14,12 +14,41 @@ from urllib.parse import urlparse
 import httpx
 
 from app.core.config import settings
-from app.core.exceptions import LLMClientError, LLMTimeoutError
+from app.core.exceptions import LLMClientError, LLMRateLimitError, LLMTimeoutError
 
 logger = logging.getLogger(__name__)
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1"}
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
+# 429 messages naming a daily quota: retrying within seconds cannot succeed (e.g. OpenRouter
+# "free-models-per-day"); per-minute limits are retried instead.
+_QUOTA_EXHAUSTED_RE = re.compile(r"per[-_ ]?day|daily", re.IGNORECASE)
+_MAX_RETRY_AFTER_SECONDS = 60.0
+
+
+def _provider_error_detail(response: httpx.Response) -> str:
+    """Short provider error message from an error response (never includes request headers)."""
+    try:
+        body = response.json()
+    except ValueError:
+        return response.text.strip()[:300]
+    error = body.get("error") if isinstance(body, dict) else None
+    if isinstance(error, dict):
+        message = str(error.get("message") or "")
+        raw = (error.get("metadata") or {}).get("raw") if isinstance(error.get("metadata"), dict) else None
+        if raw:
+            message = f"{message} ({raw})"
+        return message.strip()[:300]
+    return str(error or body)[:300]
+
+
+def _retry_after_seconds(response: httpx.Response) -> Optional[float]:
+    """Seconds requested by a Retry-After header, capped; None when absent or not a number."""
+    value = response.headers.get("Retry-After")
+    try:
+        return min(max(float(value), 0.0), _MAX_RETRY_AFTER_SECONDS) if value is not None else None
+    except ValueError:
+        return None
 
 
 class BaseLLMClient(Protocol):
@@ -240,7 +269,25 @@ class OpenAICompatibleLLMClient:
                     with httpx.Client(timeout=self.timeout_seconds) as client:
                         response = client.post(url, headers=headers, json=payload)
 
-                if response.status_code in {429, 500, 502, 503, 504} and attempt < attempts:
+                if response.status_code == 429:
+                    detail = _provider_error_detail(response)
+                    if _QUOTA_EXHAUSTED_RE.search(detail):
+                        raise LLMRateLimitError(
+                            f"LLM provider quota exhausted (HTTP 429): {detail}", quota_exhausted=True
+                        )
+                    if attempt < attempts:
+                        wait = _retry_after_seconds(response)
+                        wait = min(5.0 * attempt, 30.0) if wait is None else wait
+                        logger.warning(
+                            "LLM rate limited (HTTP 429) on attempt %d/%d; waiting %.1fs.", attempt, attempts, wait
+                        )
+                        time.sleep(wait)
+                        continue
+                    raise LLMRateLimitError(
+                        f"LLM provider rate limit (HTTP 429) persisted after {attempts} attempts: {detail}"
+                    )
+
+                if response.status_code in {500, 502, 503, 504} and attempt < attempts:
                     logger.warning(
                         "LLM transient HTTP %s on attempt %d/%d; retrying.",
                         response.status_code,
@@ -256,17 +303,30 @@ class OpenAICompatibleLLMClient:
                         payload.pop("response_format", None)
                         if attempt < attempts:
                             continue
+                    detail = _provider_error_detail(response)
                     raise LLMClientError(
-                        f"LLM provider returned HTTP {response.status_code} from {self.base_url}."
+                        f"LLM provider returned HTTP {response.status_code} from {self.base_url}"
+                        + (f": {detail}" if detail else ".")
                     )
 
                 data = response.json()
                 choices = data.get("choices") or []
                 if not choices:
                     raise LLMClientError("LLM provider returned empty choices list.")
-                content = (choices[0].get("message") or {}).get("content")
+                message = choices[0].get("message") or {}
+                content = message.get("content")
                 if not content or not isinstance(content, str):
-                    raise LLMClientError("LLM provider returned empty message content.")
+                    finish_reason = choices[0].get("finish_reason")
+                    hint = ""
+                    if finish_reason == "length":
+                        hint = (
+                            " The token limit was reached before any answer was produced"
+                            + (" (the model spent it on reasoning)" if message.get("reasoning") else "")
+                            + "; increase LLM_MAX_TOKENS."
+                        )
+                    raise LLMClientError(
+                        f"LLM provider returned empty message content (finish_reason={finish_reason}).{hint}"
+                    )
                 record_token_usage(data.get("usage"))
                 return content
 

@@ -92,3 +92,15 @@ class LLMTimeoutError(LLMClientError):
 
     pass
 
+
+
+class LLMRateLimitError(LLMClientError):
+    """Raised when the LLM provider keeps answering HTTP 429.
+
+    ``quota_exhausted`` is True when the provider says a daily/periodic quota is used up: waiting a few
+    seconds will not help, so callers should stop instead of retrying.
+    """
+
+    def __init__(self, message: str, quota_exhausted: bool = False) -> None:
+        super().__init__(message)
+        self.quota_exhausted = quota_exhausted
