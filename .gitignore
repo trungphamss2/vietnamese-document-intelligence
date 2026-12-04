@@ -81,3 +81,6 @@ temp/
 tmp/
 *.tmp
 *.bak
+
+# Claude Code: personal local settings (project rules/skills in .claude/ are shared)
+.claude/settings.local.json
