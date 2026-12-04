@@ -190,10 +190,14 @@ vietnamese-document-intelligence/
 │   │   ├── reranker_service.py       # BAAI/bge-reranker-v2-m3 FP16 Cross-Encoder & OOM fallback (M04)
 │   │   ├── text_chunker.py           # Intelligent structure-aware and table-aware chunker
 │   │   └── vector_store.py           # Qdrant client wrapper (upsert, search, deduplication, delete)
+│   ├── evaluation/
+│   │   ├── __init__.py
+│   │   ├── rag_eval.py               # Q&A evaluation set schema, anchor-based evidence matching, deterministic scoring
+│   │   └── ragas_metrics.py          # Optional LLM-judged RAGAS metrics (faithfulness, context recall, factual correctness)
 │   ├── __init__.py
 │   └── main.py                       # FastAPI application entrypoint and middleware
 ├── data/
-│   ├── ground_truth/                 # Ground truth texts and JSONs for OCR CER/WER benchmarks
+│   ├── ground_truth/                 # OCR CER/WER ground truth + rag_eval_dataset.json (47-question RAG evaluation set)
 │   ├── metadata/                     # dataset_manifest.json (10 synthetic demo documents)
 │   ├── processed/                    # Runtime processed outputs (.gitkeep)
 │   ├── raw/                          # 10 synthetic demo documents
@@ -211,8 +215,10 @@ vietnamese-document-intelligence/
 │   ├── benchmark_vram.py             # GPU VRAM and latency grid benchmark runner
 │   ├── evaluate_ocr.py               # CER/WER/latency evaluation script for OCR
 │   ├── evaluate_retrieval_m04.py     # Milestone 04 four-way retrieval & latency benchmark script
+│   ├── evaluate_rag.py               # End-to-end Agentic RAG evaluation (deterministic + optional RAGAS metrics)
 │   ├── evaluate_search.py            # 16-query semantic search benchmark runner
 │   ├── generate_demo_dataset.py      # Reproducible synthetic dataset generator
+│   ├── index_demo_dataset.py         # Index the demo documents into Qdrant + BM25 (same chunk_ids in both)
 │   └── validate_demo_dataset.py      # Demo dataset integrity and constraint validator
 ├── tests/
 │   ├── __init__.py
@@ -222,15 +228,19 @@ vietnamese-document-intelligence/
 │   ├── test_document_parser.py       # Native PDF, DOCX, XLSX parsing
 │   ├── test_documents_api.py         # /documents/parse endpoints & validation
 │   ├── test_embedding.py             # BGE-M3 FP16, CPU fallback, numerical consistency
+│   ├── test_evaluate_rag_script.py   # Offline tests for scripts/evaluate_rag.py and the RAGAS adapter
 │   ├── test_hybrid_search.py         # RRF fusion, deduplication & /search/hybrid API
 │   ├── test_indexing_api.py          # /documents/index, /search/vector, delete
+│   ├── test_llm_usage.py             # Per-request LLM call and token usage tracking
 │   ├── test_ocr_pipeline.py          # OCR detection, layout, 2-column, routing
+│   ├── test_rag_eval.py              # RAG evaluation set validation and scoring
 │   ├── test_reranker.py              # Cross-Encoder reranking, GPU lock & OOM recovery
 │   ├── test_regressions_audit.py     # Regression tests for the code-audit fixes (chunking, layout, delete, config, thread safety)
 │   └── test_vector_store.py          # Qdrant collection, upsert, filter, delete
 ├── .env.example                      # Configuration template
 ├── .gitignore                        # Git exclusions (caches, virtual environments, large binaries)
 ├── README.md                         # Project documentation
+├── requirements-eval.txt             # Optional evaluation extras (ragas)
 └── requirements.txt                  # Python dependencies
 ```
 
@@ -756,10 +766,16 @@ curl.exe -X POST "http://127.0.0.1:8000/rag/query" `
     "model": "gpt-4o-mini",
     "insufficient_evidence": false,
     "validation_passed": true,
-    "execution_time_ms": 1420.55
+    "execution_time_ms": 1420.55,
+    "llm_calls": 2,
+    "prompt_tokens": 2310,
+    "completion_tokens": 185,
+    "total_tokens": 2495
   }
 }
 ```
+
+`llm_calls` counts the chat completions made for the query (router + generation, plus retries and follow-up hops). The token fields are the provider-reported `usage` totals and are `null` when the provider does not report usage.
 
 **Error Responses**: Returns `400` for blank queries, `422` for empty/invalid JSON payloads, `502` on upstream LLM provider errors, and `504` on LLM timeouts. Private chain-of-thought is never exposed.
 
@@ -905,9 +921,35 @@ Evaluated using the 16 Vietnamese benchmark queries over the 10 synthetic docume
 - **Remaining OCR-Induced Failure (`Q08`)**: BM25, Hybrid RRF, and Hybrid + Reranker all miss `pdf_scan_02_bien_ban_nghiem_thu.pdf` at Top-1 for `Q08` (only Dense gets it), because upstream scanned-page OCR errors distort key query terms (e.g., `"Tiêu chun k thut"` instead of `"tiêu chuẩn kỹ thuật"`).
 
 > [!NOTE] 📌
-> Benchmark Environment Disclosure: the M04 four-way evaluation was re-run on 2026-12-03 against the Docker Qdrant container (`docker_localhost_6333`, collection `vietnamese_documents_m04_eval`), so latencies include local network transport. The earlier run used `embedded_in_memory` Qdrant. Chunk-index ground truth for `Q07`/`Q08` was re-labelled by content after the OCR reading-order fix changed `pdf_scan_02` from 16 to 12 chunks.
+> Benchmark Environment Disclosure: the M04 four-way evaluation was re-run on 2026-12-03 against the Docker Qdrant container (`docker_localhost_6333`, collection `vietnamese_documents_m04_eval`), so latencies include local network transport. The earlier run used `embedded_in_memory` Qdrant. Ground truth is now defined by text anchors inside each expected document instead of chunk indices (verified to select the same 58 relevant chunks), so chunking changes no longer silently invalidate it; the benchmark also builds its BM25 index in a temporary file instead of overwriting the application's `data/bm25_index.json`.
 
 *References:* `data/hybrid_retrieval_report.md`, `data/hybrid_retrieval_report.json`
+
+### 5. Agentic RAG End-to-End Evaluation (Milestone 06 baseline)
+
+`data/ground_truth/rag_eval_dataset.json` holds 47 Vietnamese questions over the 10 demo documents, each with a reference answer, the facts a correct answer must contain, and its evidence located by **text anchors** (not chunk indices, so chunker changes do not invalidate it):
+
+| Group | Questions | Purpose |
+| --- | ---: | --- |
+| `simple` / native documents | 25 | Single-fact lookups in PDF text, DOCX and XLSX |
+| `simple` / scanned documents | 6 | Lookups that depend on OCR output |
+| `multi_hop` | 9 | Cross-document reasoning (2 of them mix scanned and native sources) |
+| `unanswerable` | 7 | The answer is absent; the correct behaviour is `insufficient_evidence` |
+
+The set is a draft written from the demo documents and should be reviewed before results are reported as authoritative.
+
+`scripts/evaluate_rag.py` runs every question through the full LangGraph pipeline and reports:
+
+- **Deterministic metrics** (no judge LLM): correct behaviour (answer vs. refuse), false refusal rate, unsupported answer rate, fact recall, evidence retrieved, evidence cited, citation precision, latency, LLM calls and tokens, all broken down by question and source type.
+- **RAGAS metrics** with `--ragas` (judge LLM, `pip install -r requirements-eval.txt`): faithfulness, context recall, factual correctness. RAGAS telemetry is disabled by the script.
+
+```powershell
+python scripts/index_demo_dataset.py               # index the demo documents into Qdrant + BM25
+python scripts/evaluate_rag.py --ids S01,M01,U01   # smoke test (a few LLM calls)
+python scripts/evaluate_rag.py --ragas             # full baseline -> data/rag_eval_report_baseline.{json,md}
+```
+
+**Status**: the evaluation harness is in place, but the **baseline has not been measured yet** because no LLM endpoint was configured in the development environment. Each question costs at least 2 LLM calls (more for multi-hop), and `--ragas` adds several judge calls per answered question.
 
 ---
 
@@ -957,10 +999,13 @@ pytest -v tests/test_agentic_rag.py
 
 # 11. Code-audit regression tests
 pytest -v tests/test_regressions_audit.py
+
+# 12. RAG evaluation set, scoring and LLM usage tracking (Milestone 06 preparation)
+pytest -v tests/test_rag_eval.py tests/test_evaluate_rag_script.py tests/test_llm_usage.py
 ```
 
 > [!NOTE]
-> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **148 passed** across all 12 test modules with Qdrant running on `localhost:6333`.
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **179 passed** across all 15 test modules with Qdrant running on `localhost:6333`.
 
 ---
 
@@ -973,7 +1018,7 @@ pytest -v tests/test_regressions_audit.py
 5. **Native-PDF tables are not reconstructed**: only the OCR path rebuilds tables and 2-column reading order. Digital PDF pages are extracted as one text block per page, so tables inside native PDFs reach the chunker as flowing text and do not get table-aware chunking (DOCX and XLSX tables do).
 6. **Layout heuristics**: heading, table and 2-column detection for OCR pages is geometric/regex based (e.g. a 2-cell row is a table only when one cell is short), and was validated on synthetic lines and 2 scanned documents, not on a broad corpus.
 7. **Authentication is opt-in**: set `API_KEY` to require an `X-API-Key` header on every route except `/health`; when it is unset the API is open (a warning is logged at startup) and `CORS_ALLOW_ORIGINS` defaults to `["*"]`. Set both before exposing the service, since `/rag/query` spends the configured LLM key and `DELETE /documents/{id}` removes data.
-8. **External LLM Dependency & Pending End-to-End RAG Eval**: `POST /rag/query` requires an active OpenAI-compatible API key (`LLM_API_KEY`) or local vLLM server (`LLM_BASE_URL`). Milestone 05 correctness is verified via deterministic mocked LangGraph and API tests; quantitative end-to-end generation quality benchmarking (RAGAS / TruLens) and contextual compression are deferred to Milestone 06.
+8. **External LLM Dependency & Pending End-to-End RAG Baseline**: `POST /rag/query` requires an active OpenAI-compatible API key (`LLM_API_KEY`) or local vLLM server (`LLM_BASE_URL`). Milestone 05 correctness is verified via deterministic mocked LangGraph and API tests. The end-to-end evaluation set and harness (`scripts/evaluate_rag.py`, RAGAS optional) exist, but the baseline has not been run against a real LLM yet.
 9. **OCR Reading Order on Invoice-Style Scans**: the layout heuristics can place a page's blocks in a different order from the visual reading order (for example the header/seller block after the line-item table in `pdf_scan_01_hoa_don_vat.pdf`). This inflates CER/WER against ground truth (65.83% / 94.24% overall on the demo scans) and splits related content across chunks, although retrieval benchmarks still reach 93.75% Top-1 with reranking.
 
 ---
@@ -1015,9 +1060,11 @@ pytest -v tests/test_regressions_audit.py
 
 - [ ] **Milestone 06: Contextual Compression, Guardrails & Evaluation**
 
-  - Sentence-level contextual compression for retrieved chunks
-  - Hallucination detection guardrails and factuality checking
-  - Automated RAG evaluation pipeline using RAGAS and TruLens frameworks
+  - [x] Preparation: per-request LLM token/call tracking, 47-question evaluation set with anchor-based evidence, `scripts/evaluate_rag.py` harness with optional RAGAS metrics
+  - [ ] Baseline measurement of the Milestone 05 pipeline against a real LLM
+  - [ ] Sentence-level contextual compression for retrieved chunks
+  - [ ] Hallucination detection guardrails and factuality checking
+  - [ ] Automated RAG evaluation pipeline using RAGAS (TruLens deferred unless needed)
 
 - [ ] **Milestone 07: Scalable Asynchronous Queue & Distributed Processing**
 

@@ -61,6 +61,16 @@ class RAGExecutionMetadata(BaseModel):
     insufficient_evidence: bool = Field(..., description="Whether evidence was insufficient")
     validation_passed: bool = Field(..., description="Whether grounding & citation validation passed")
     execution_time_ms: float = Field(..., ge=0.0, description="End-to-end latency in milliseconds")
+    llm_calls: int = Field(default=0, ge=0, description="LLM chat completions made for this query")
+    prompt_tokens: Optional[int] = Field(
+        default=None, ge=0, description="Prompt tokens reported by the LLM provider (None if not reported)"
+    )
+    completion_tokens: Optional[int] = Field(
+        default=None, ge=0, description="Completion tokens reported by the LLM provider (None if not reported)"
+    )
+    total_tokens: Optional[int] = Field(
+        default=None, ge=0, description="Total tokens reported by the LLM provider (None if not reported)"
+    )
 
 
 class RAGQueryResponse(BaseModel):

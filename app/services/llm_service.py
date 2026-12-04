@@ -5,7 +5,10 @@ import logging
 import re
 import threading
 import time
-from typing import Any, Dict, List, Optional, Protocol
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+from typing import Any, Dict, Iterator, List, Optional, Protocol
 from urllib.parse import urlparse
 
 import httpx
@@ -33,6 +36,91 @@ class BaseLLMClient(Protocol):
     ) -> str:
         """Execute a chat completion request and return raw assistant text."""
         ...
+
+
+@dataclass
+class LLMUsage:
+    """LLM calls and provider-reported token usage accumulated over one tracked scope (one request)."""
+
+    llm_calls: int = 0
+    usage_reports: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+    def as_metadata(self) -> Dict[str, Optional[int]]:
+        """Token fields are None when no call reported usage, so 'unknown' is never shown as 0."""
+        reported = self.usage_reports > 0
+        return {
+            "llm_calls": self.llm_calls,
+            "prompt_tokens": self.prompt_tokens if reported else None,
+            "completion_tokens": self.completion_tokens if reported else None,
+            "total_tokens": self.total_tokens if reported else None,
+        }
+
+
+# The LLM client is a process-wide singleton shared by concurrent requests, so usage is tracked per
+# execution context rather than on the client instance.
+_ACTIVE_USAGE: ContextVar[Optional[LLMUsage]] = ContextVar("llm_usage", default=None)
+
+
+@contextmanager
+def track_llm_usage() -> Iterator[LLMUsage]:
+    """Collect LLM calls and token usage made inside this block (in this thread / context)."""
+    usage = LLMUsage()
+    token = _ACTIVE_USAGE.set(usage)
+    try:
+        yield usage
+    finally:
+        _ACTIVE_USAGE.reset(token)
+
+
+def record_llm_call() -> None:
+    """Count one completed chat completion in the active tracker, if any."""
+    usage = _ACTIVE_USAGE.get()
+    if usage is not None:
+        usage.llm_calls += 1
+
+
+def record_token_usage(usage_block: Any) -> None:
+    """Add an OpenAI-style ``usage`` block to the active tracker; ignore missing or malformed blocks."""
+    usage = _ACTIVE_USAGE.get()
+    if usage is None or not isinstance(usage_block, dict):
+        return
+    try:
+        prompt = int(usage_block.get("prompt_tokens") or 0)
+        completion = int(usage_block.get("completion_tokens") or 0)
+        total = int(usage_block.get("total_tokens") or (prompt + completion))
+    except (TypeError, ValueError):
+        return
+    usage.usage_reports += 1
+    usage.prompt_tokens += prompt
+    usage.completion_tokens += completion
+    usage.total_tokens += total
+
+
+class UsageCountingLLMClient:
+    """Wrap any BaseLLMClient so every completed call is counted in the active usage tracker."""
+
+    def __init__(self, inner: BaseLLMClient) -> None:
+        self._inner = inner
+        self.model = getattr(inner, "model", settings.LLM_MODEL)
+
+    def chat_completion(
+        self,
+        messages: List[Dict[str, str]],
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+        response_format_json: bool = False,
+    ) -> str:
+        result = self._inner.chat_completion(
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            response_format_json=response_format_json,
+        )
+        record_llm_call()
+        return result
 
 
 def extract_json_object(raw_text: str) -> Dict[str, Any]:
@@ -108,6 +196,10 @@ class OpenAICompatibleLLMClient:
             )
         return headers
 
+    def check_configuration(self) -> None:
+        """Raise LLMClientError when a remote endpoint has no API key (no network call is made)."""
+        self._build_headers()
+
     def _endpoint_url(self) -> str:
         if self.base_url.endswith("/chat/completions"):
             return self.base_url
@@ -175,6 +267,7 @@ class OpenAICompatibleLLMClient:
                 content = (choices[0].get("message") or {}).get("content")
                 if not content or not isinstance(content, str):
                     raise LLMClientError("LLM provider returned empty message content.")
+                record_token_usage(data.get("usage"))
                 return content
 
             except httpx.TimeoutException as exc:

@@ -1,0 +1,358 @@
+{
+  "version": "1.0-draft",
+  "created": "2026-12-04",
+  "status": "draft: drafted from the 10 synthetic demo documents, pending human review",
+  "description": "Question-answer evaluation set for the Agentic RAG pipeline (Milestone 06 baseline). Evidence is located by text anchors inside the named file, never by chunk index, so the set survives chunker changes. expected_facts: every inner list is one required fact; any variant in it counts as present in the answer. Anchors for scanned files use OCR-stable strings (numbers, identifiers) or the current OCR spelling.",
+  "items": [
+    {
+      "id": "S01", "type": "simple", "source_type": "native",
+      "question": "Theo quy chế nội bộ, khối kỹ thuật và R&D được làm việc từ xa tối đa bao nhiêu ngày mỗi tuần?",
+      "reference_answer": "Khối kỹ thuật và R&D được làm việc từ xa tối đa 02 ngày mỗi tuần và phải làm việc tại văn phòng tối thiểu 03 ngày.",
+      "expected_facts": [["02 ngày", "2 ngày", "hai ngày"]],
+      "evidence": [{"filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx", "anchor": "tối đa 02 ngày làm việc từ xa"}]
+    },
+    {
+      "id": "S02", "type": "simple", "source_type": "native",
+      "question": "Mức lương cơ bản của chức danh Senior AI Engineer (Level 3) là bao nhiêu?",
+      "reference_answer": "Senior AI Engineer (Level 3) có lương cơ bản từ 40.000.000 đến 60.000.000 VND mỗi tháng, phụ cấp chứng chỉ 5.000.000 VND.",
+      "expected_facts": [["40.000.000", "40 triệu"], ["60.000.000", "60 triệu"]],
+      "evidence": [{"filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx", "anchor": "Senior AI Engineer | 40.000.000 - 60.000.000"}]
+    },
+    {
+      "id": "S03", "type": "simple", "source_type": "native",
+      "question": "Quy chế quản lý nội bộ và chính sách đãi ngộ nhân tài AI có hiệu lực từ ngày nào?",
+      "reference_answer": "Quy chế có hiệu lực thi hành kể từ ngày 01 tháng 01 năm 2026.",
+      "expected_facts": [["01 tháng 01 năm 2026", "01/01/2026", "1/1/2026"]],
+      "evidence": [{"filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx", "anchor": "có hiệu lực thi hành kể từ ngày 01 tháng 01 năm 2026"}]
+    },
+    {
+      "id": "S04", "type": "simple", "source_type": "native",
+      "question": "Mức thưởng cho thành tích tối ưu hiệu năng pipeline (giảm 30% latency phản hồi API) là bao nhiêu?",
+      "reference_answer": "Thành tích tối ưu hiệu năng pipeline được thưởng 20.000.000 VND, dành cho kỹ sư tối ưu backend.",
+      "expected_facts": [["20.000.000", "20 triệu"]],
+      "evidence": [{"filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx", "anchor": "Giảm 30% latency phản hồi API | 20.000.000 VND"}]
+    },
+    {
+      "id": "S05", "type": "simple", "source_type": "native",
+      "question": "Trong bản đề xuất dự án RAG, chi phí ước tính mỗi tháng cho GPU Inference Server là bao nhiêu?",
+      "reference_answer": "GPU Inference Server (2 x NVIDIA L40S 48GB VRAM) có chi phí ước tính 35.000.000 VND mỗi tháng.",
+      "expected_facts": [["35.000.000", "35 triệu"]],
+      "evidence": [{"filename": "docx_02_de_xuat_du_an_rag.docx", "anchor": "2 x NVIDIA L40S 48GB VRAM | 35.000.000 VND"}]
+    },
+    {
+      "id": "S06", "type": "simple", "source_type": "native",
+      "question": "Theo bản đề xuất dự án, Milestone 04 có tên giai đoạn là gì và thời hạn khi nào?",
+      "reference_answer": "Milestone 04 là giai đoạn LangGraph RAG Engine, thời hạn tháng 02/2027.",
+      "expected_facts": [["LangGraph RAG Engine"], ["02/2027", "tháng 2 năm 2027", "tháng 2/2027"]],
+      "evidence": [{"filename": "docx_02_de_xuat_du_an_rag.docx", "anchor": "Milestone 04 | LangGraph RAG Engine"}]
+    },
+    {
+      "id": "S07", "type": "simple", "source_type": "native",
+      "question": "Bản đề xuất dự án cho rằng nền tảng giúp tiết kiệm bao nhiêu phần trăm thời gian xử lý hồ sơ thủ tục?",
+      "reference_answer": "Dự án giúp tiết kiệm 70% thời gian xử lý hồ sơ thủ tục.",
+      "expected_facts": [["70%", "70 %", "70 phần trăm"]],
+      "evidence": [{"filename": "docx_02_de_xuat_du_an_rag.docx", "anchor": "tiết kiệm 70% thời gian xử lý hồ sơ"}]
+    },
+    {
+      "id": "S08", "type": "simple", "source_type": "native",
+      "question": "Tổng giá trị hợp đồng dịch vụ công nghệ thông tin số 102/2026/HĐDV-AI là bao nhiêu?",
+      "reference_answer": "Tổng giá trị hợp đồng là 850.000.000 VNĐ (tám trăm năm mươi triệu đồng), đã bao gồm thuế GTGT 10%.",
+      "expected_facts": [["850.000.000", "850 triệu"]],
+      "evidence": [{"filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf", "anchor": "3.1 Tổng giá trị hợp đồng: 850.000.000 VNĐ"}]
+    },
+    {
+      "id": "S09", "type": "simple", "source_type": "native",
+      "question": "Đợt thanh toán thứ 2 của hợp đồng dịch vụ CNTT là bao nhiêu tiền và được thanh toán khi nào?",
+      "reference_answer": "Đợt 2 thanh toán 40% giá trị hợp đồng, tương đương 340.000.000 VNĐ, sau khi Bên B bàn giao Milestone 01 (Pipeline & API).",
+      "expected_facts": [["340.000.000", "340 triệu"], ["Milestone 01"]],
+      "evidence": [{"filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf", "anchor": "340.000.000 VNĐ sau khi Bên B bàn giao Milestone 01"}]
+    },
+    {
+      "id": "S10", "type": "simple", "source_type": "native",
+      "question": "Bên B cam kết bảo hành, vá lỗi miễn phí trong bao lâu theo hợp đồng dịch vụ CNTT?",
+      "reference_answer": "Bên B bảo hành, vá lỗi miễn phí trong 12 tháng kể từ ngày ký biên bản nghiệm thu.",
+      "expected_facts": [["12 tháng", "mười hai tháng"]],
+      "evidence": [{"filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf", "anchor": "vá lỗi miễn phí trong thời gian 12 tháng"}]
+    },
+    {
+      "id": "S11", "type": "simple", "source_type": "native",
+      "question": "Hợp đồng dịch vụ CNTT quy định giới hạn dung lượng upload tối đa cho mỗi file là bao nhiêu?",
+      "reference_answer": "Giới hạn dung lượng upload tối đa cho mỗi file là 20 MB.",
+      "expected_facts": [["20 MB", "20MB"]],
+      "evidence": [{"filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf", "anchor": "Giới hạn dung lượng upload tối đa cho mỗi file: 20 MB"}]
+    },
+    {
+      "id": "S12", "type": "simple", "source_type": "native",
+      "question": "Doanh thu thuần bán hàng quý 3/2026 của Công ty Cổ phần Công nghệ Thông minh Việt là bao nhiêu?",
+      "reference_answer": "Doanh thu thuần bán hàng quý 3/2026 là 58.200 triệu VND, tăng 36.9% so với quý 2/2026 (42.500 triệu VND).",
+      "expected_facts": [["58.200", "58,2 tỷ", "58.2 tỷ"]],
+      "evidence": [{"filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf", "anchor": "Doanh thu thuần bán hàng 42.500 58.200"}]
+    },
+    {
+      "id": "S13", "type": "simple", "source_type": "native",
+      "question": "Lợi nhuận sau thuế (NPAT) quý 3/2026 trong báo cáo tài chính là bao nhiêu?",
+      "reference_answer": "Lợi nhuận sau thuế quý 3/2026 là 10.664 triệu VND, tăng 87.7% so với quý 2/2026 (5.680 triệu VND).",
+      "expected_facts": [["10.664"]],
+      "evidence": [{"filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf", "anchor": "7. Lợi nhuận sau thuế (NPAT) 5.680 10.664"}]
+    },
+    {
+      "id": "S14", "type": "simple", "source_type": "native",
+      "question": "Mục tiêu doanh thu quý 4/2026 trong báo cáo tài chính quý là bao nhiêu?",
+      "reference_answer": "Mục tiêu doanh thu quý 4/2026 là 75.000 triệu VND, tăng trưởng 28.8% so với quý 3.",
+      "expected_facts": [["75.000", "75 tỷ"]],
+      "evidence": [{"filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf", "anchor": "Mục tiêu doanh thu Quý 4: Đạt 75.000 triệu VND"}]
+    },
+    {
+      "id": "S15", "type": "simple", "source_type": "native",
+      "question": "Biên lợi nhuận gộp của khối dịch vụ phần mềm trong quý 3/2026 đạt mức bao nhiêu?",
+      "reference_answer": "Biên lợi nhuận gộp của khối dịch vụ phần mềm đạt mức kỷ lục 48.5%.",
+      "expected_facts": [["48.5%", "48,5%"]],
+      "evidence": [{"filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf", "anchor": "đạt mức kỷ lục 48.5%"}]
+    },
+    {
+      "id": "S16", "type": "simple", "source_type": "native",
+      "question": "Giá thuê gói Chuyên nghiệp (Pro Tier) trong bảng báo giá dịch vụ cloud là bao nhiêu mỗi tháng?",
+      "reference_answer": "Gói Pro Tier có giá thuê 24.000.000 VND mỗi tháng, chưa bao gồm VAT 10%.",
+      "expected_facts": [["24.000.000", "24 triệu"]],
+      "evidence": [{"filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf", "anchor": "4.500.000 VND 24.000.000 VND 85.000.000 VND"}]
+    },
+    {
+      "id": "S17", "type": "simple", "source_type": "native",
+      "question": "Khách hàng ký hợp đồng dịch vụ cloud 12 tháng được hưởng ưu đãi gì?",
+      "reference_answer": "Khách hàng ký hợp đồng 12 tháng được giảm ngay 20% và miễn phí 01 tháng sử dụng dịch vụ hạ tầng.",
+      "expected_facts": [["20%"], ["01 tháng", "1 tháng", "một tháng"]],
+      "evidence": [{"filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf", "anchor": "Khách hàng ký hợp đồng 12 tháng: Giảm ngay 20%"}]
+    },
+    {
+      "id": "S18", "type": "simple", "source_type": "native",
+      "question": "Đơn giá dịch vụ cộng thêm một GPU NVIDIA H100 mỗi tháng là bao nhiêu?",
+      "reference_answer": "Thêm 01 GPU NVIDIA H100 80GB SXM5 có đơn giá 42.000.000 VND mỗi tháng.",
+      "expected_facts": [["42.000.000", "42 triệu"]],
+      "evidence": [{"filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf", "anchor": "Thêm GPU NVIDIA H100 01 GPU 80GB SXM5 / Tháng 42.000.000"}]
+    },
+    {
+      "id": "S19", "type": "simple", "source_type": "native",
+      "question": "Theo bản tin công nghệ, Hybrid Search nâng Recall@5 lên bao nhiêu so với chỉ dùng vector search?",
+      "reference_answer": "Hybrid Search nâng Recall@5 lên 94.2%, so với 78.5% khi chỉ dùng vector search.",
+      "expected_facts": [["94.2%", "94,2%"], ["78.5%", "78,5%"]],
+      "evidence": [{"filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf", "anchor": "lên 94.2%"}]
+    },
+    {
+      "id": "S20", "type": "simple", "source_type": "native",
+      "question": "Pipeline trích xuất tự động đã rút ngắn thời gian thẩm định hợp đồng vay vốn tại các ngân hàng thương mại như thế nào?",
+      "reference_answer": "Thời gian thẩm định hợp đồng vay vốn giảm từ 48 giờ xuống dưới 15 phút, đồng thời giảm 95% sai sót nhập liệu kế toán.",
+      "expected_facts": [["48 giờ"], ["15 phút"]],
+      "evidence": [{"filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf", "anchor": "từ 48 giờ xuống chỉ còn dưới 15 phút"}]
+    },
+    {
+      "id": "S21", "type": "simple", "source_type": "native",
+      "question": "Ngân sách được duyệt cho dự án DA-05 là bao nhiêu?",
+      "reference_answer": "Dự án DA-05 (Nghiên cứu mô hình Small LLM tiếng Việt) có ngân sách duyệt 1.200.000.000 VND, đã giải ngân 480.000.000 VND (40%).",
+      "expected_facts": [["1.200.000.000", "1200000000", "1,2 tỷ", "1.2 tỷ"]],
+      "evidence": [{"filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx", "anchor": "DA-05 | Nghiên cứu mô hình Small LLM tiếng Việt"}]
+    },
+    {
+      "id": "S22", "type": "simple", "source_type": "native",
+      "question": "Chứng từ chi phí CT-003 đang ở trạng thái nào?",
+      "reference_answer": "Chứng từ CT-003 (bản quyền phần mềm VectorDB, 18.500.000 VND, dự án DA-03) đang ở trạng thái chờ duyệt chi.",
+      "expected_facts": [["chờ duyệt chi", "chờ duyệt"]],
+      "evidence": [{"filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx", "anchor": "CT-003"}]
+    },
+    {
+      "id": "S23", "type": "simple", "source_type": "native",
+      "question": "Khoản dự phòng cho rủi ro tăng giá thuê GPU quốc tế là bao nhiêu và phương án xử lý là gì?",
+      "reference_answer": "Rủi ro RR-01 có mức độ cao, dự phòng 80.000.000 VND, phương án xử lý là ký hợp đồng giữ giá 12 tháng.",
+      "expected_facts": [["80.000.000", "80000000", "80 triệu"], ["giữ giá"]],
+      "evidence": [{"filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx", "anchor": "RR-01 | Tăng giá thuê GPU quốc tế"}]
+    },
+    {
+      "id": "S24", "type": "simple", "source_type": "native",
+      "question": "Điểm KPI quý 3 của nhân viên Lê Thị Mai là bao nhiêu?",
+      "reference_answer": "Lê Thị Mai (NV0205, Giám đốc Nghiên cứu, Khối R&D AI) có điểm KPI quý 3 là 98.",
+      "expected_facts": [["98"]],
+      "evidence": [{"filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx", "anchor": "NV0205 | Lê Thị Mai"}]
+    },
+    {
+      "id": "S25", "type": "simple", "source_type": "native",
+      "question": "Ai phụ trách dự án Chuẩn hóa dữ liệu Ground Truth (PC-04) và tiến độ hiện tại ra sao?",
+      "reference_answer": "Trần Thu Trang phụ trách PC-04 với vai trò gán nhãn dữ liệu; tiến độ 100%, đã kiểm định 10 file.",
+      "expected_facts": [["Trần Thu Trang"], ["100%"]],
+      "evidence": [{"filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx", "anchor": "PC-04 | Chuẩn hóa dữ liệu Ground Truth | Trần Thu Trang"}]
+    },
+    {
+      "id": "SC01", "type": "simple", "source_type": "scanned",
+      "question": "Tổng tiền thanh toán trên hóa đơn giá trị gia tăng (VAT invoice) là bao nhiêu?",
+      "reference_answer": "Tổng tiền thanh toán là 1.045.000.000 VND, gồm tiền hàng 950.000.000 VND và thuế GTGT 10% là 95.000.000 VND.",
+      "expected_facts": [["1.045.000.000", "1,045 tỷ", "1.045 tỷ"]],
+      "evidence": [{"filename": "pdf_scan_01_hoa_don_vat.pdf", "anchor": "1.045.000.000"}]
+    },
+    {
+      "id": "SC02", "type": "simple", "source_type": "scanned",
+      "question": "Tiền thuế GTGT trên hóa đơn VAT là bao nhiêu?",
+      "reference_answer": "Thuế suất GTGT 10%, tiền thuế GTGT là 95.000.000 VND.",
+      "expected_facts": [["95.000.000", "95 triệu"]],
+      "evidence": [{"filename": "pdf_scan_01_hoa_don_vat.pdf", "anchor": "95.000.000"}]
+    },
+    {
+      "id": "SC03", "type": "simple", "source_type": "scanned",
+      "question": "Đơn giá máy chủ chuyên dụng AI Server H100 GPU trên hóa đơn VAT là bao nhiêu?",
+      "reference_answer": "Máy chủ AI Server H100 GPU có đơn giá 750.000.000 VND, số lượng 1 bộ, thành tiền 750.000.000 VND.",
+      "expected_facts": [["750.000.000", "750 triệu"]],
+      "evidence": [{"filename": "pdf_scan_01_hoa_don_vat.pdf", "anchor": "750.000.000"}]
+    },
+    {
+      "id": "SC04", "type": "simple", "source_type": "scanned",
+      "question": "Biên bản nghiệm thu và bàn giao sản phẩm được lập căn cứ theo hợp đồng số nào?",
+      "reference_answer": "Biên bản căn cứ Hợp đồng dịch vụ công nghệ số 102/2026/HĐDV-AI ký ngày 16/11/2026.",
+      "expected_facts": [["102/2026"]],
+      "evidence": [{"filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf", "anchor": "102/2026/HĐDV-AI ký ngày 16/11/2026"}]
+    },
+    {
+      "id": "SC05", "type": "simple", "source_type": "scanned",
+      "question": "Theo biên bản nghiệm thu, bộ kiểm thử tự động (pytest) đạt kết quả bao nhiêu test case?",
+      "reference_answer": "Bộ kiểm thử tự động đạt 25/25 test cases passed, kết quả nghiệm thu ĐẠT (100%).",
+      "expected_facts": [["25/25"]],
+      "evidence": [{"filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf", "anchor": "25/25 test cases passed"}]
+    },
+    {
+      "id": "SC06", "type": "simple", "source_type": "scanned",
+      "question": "Biên bản nghiệm thu được lập thành bao nhiêu bản gốc và mỗi bên giữ mấy bản?",
+      "reference_answer": "Biên bản được lập thành 04 bản gốc có giá trị như nhau, mỗi bên giữ 02 bản.",
+      "expected_facts": [["04", "4 bản", "bốn bản"], ["02", "2 bản", "hai bản"]],
+      "evidence": [{"filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf", "anchor": "thành 04"}]
+    },
+    {
+      "id": "M01", "type": "multi_hop", "source_type": "native",
+      "question": "Tổng giá trị hợp đồng dịch vụ CNTT có bằng ngân sách được duyệt của dự án DA-01 Hệ thống Document Intelligence không?",
+      "reference_answer": "Có. Tổng giá trị hợp đồng dịch vụ CNTT là 850.000.000 VNĐ và ngân sách duyệt của dự án DA-01 cũng là 850.000.000 VND.",
+      "expected_facts": [["850.000.000", "850000000", "850 triệu"]],
+      "evidence": [
+        {"filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf", "anchor": "3.1 Tổng giá trị hợp đồng: 850.000.000 VNĐ"},
+        {"filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx", "anchor": "DA-01 | Hệ thống Document Intelligence"}
+      ]
+    },
+    {
+      "id": "M02", "type": "multi_hop", "source_type": "native",
+      "question": "Số tiền đã giải ngân cho dự án DA-01 có khớp với khoản thanh toán đợt 2 của hợp đồng dịch vụ CNTT không?",
+      "reference_answer": "Có. Dự án DA-01 đã giải ngân 340.000.000 VND (40%), khớp với đợt 2 của hợp đồng: 40% giá trị, tương đương 340.000.000 VNĐ sau khi bàn giao Milestone 01.",
+      "expected_facts": [["340.000.000", "340000000", "340 triệu"]],
+      "evidence": [
+        {"filename": "xlsx_01_ke_hoach_ngan_sach_2026.xlsx", "anchor": "DA-01 | Hệ thống Document Intelligence"},
+        {"filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf", "anchor": "340.000.000 VNĐ sau khi Bên B bàn giao Milestone 01"}
+      ]
+    },
+    {
+      "id": "M03", "type": "multi_hop", "source_type": "native",
+      "question": "Người đại diện Bên B trong hợp đồng dịch vụ CNTT có chức danh gì trong danh sách nhân sự và điểm KPI quý 3 bao nhiêu?",
+      "reference_answer": "Đại diện Bên B là bà Lê Thị Mai (Giám đốc Điều hành theo hợp đồng). Trong danh sách nhân sự, Lê Thị Mai là Giám đốc Nghiên cứu thuộc Khối R&D AI, điểm KPI quý 3 là 98.",
+      "expected_facts": [["Lê Thị Mai"], ["Giám đốc Nghiên cứu"], ["98"]],
+      "evidence": [
+        {"filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf", "anchor": "Đại diện: Bà Lê Thị Mai"},
+        {"filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx", "anchor": "NV0205 | Lê Thị Mai"}
+      ]
+    },
+    {
+      "id": "M04", "type": "multi_hop", "source_type": "native",
+      "question": "Phạm Hoàng Long đang phụ trách những dự án nào và đã nghỉ phép năm bao nhiêu ngày?",
+      "reference_answer": "Phạm Hoàng Long phụ trách PC-01 Pipeline Document Intelligence (trưởng nhóm kỹ thuật) và PC-02 OCR & Vision Layout Engine (nghiên cứu chính); anh nghỉ phép năm 3 ngày bắt đầu từ 28/04/2026.",
+      "expected_facts": [["Pipeline Document Intelligence"], ["OCR & Vision Layout Engine", "OCR và Vision Layout Engine"], ["3 ngày", "03 ngày", "ba ngày"]],
+      "evidence": [
+        {"filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx", "anchor": "PC-01 | Pipeline Document Intelligence | Phạm Hoàng Long"},
+        {"filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx", "anchor": "NP-101 | Phạm Hoàng Long"}
+      ]
+    },
+    {
+      "id": "M05", "type": "multi_hop", "source_type": "native",
+      "question": "Phạm Hoàng Long giữ chức danh gì và theo quy chế nội bộ thì lương cơ bản của chức danh đó là bao nhiêu?",
+      "reference_answer": "Phạm Hoàng Long là Lead AI Architect (Khối R&D AI). Theo quy chế, Lead AI Architect (Level 4) có lương cơ bản 65.000.000 - 90.000.000 VND, phụ cấp chứng chỉ 8.000.000 VND.",
+      "expected_facts": [["Lead AI Architect"], ["65.000.000", "65 triệu"], ["90.000.000", "90 triệu"]],
+      "evidence": [
+        {"filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx", "anchor": "NV0312 | Phạm Hoàng Long | Khối R&D AI | Lead AI Architect"},
+        {"filename": "docx_01_quy_che_noi_bo_doanh_nghiep.docx", "anchor": "Level 4 | Lead AI Architect"}
+      ]
+    },
+    {
+      "id": "M06", "type": "multi_hop", "source_type": "native",
+      "question": "So sánh giá thuê gói Enterprise Tier trong bảng báo giá cloud với chi phí GPU Inference Server ước tính trong bản đề xuất dự án.",
+      "reference_answer": "Gói Enterprise Tier có giá 85.000.000 VND/tháng (chưa VAT), còn GPU Inference Server trong bản đề xuất ước tính 35.000.000 VND/tháng, tức gói Enterprise cao hơn 50.000.000 VND mỗi tháng.",
+      "expected_facts": [["85.000.000", "85 triệu"], ["35.000.000", "35 triệu"]],
+      "evidence": [
+        {"filename": "pdf_complex_01_bang_gia_dich_vu_cloud.pdf", "anchor": "4.500.000 VND 24.000.000 VND 85.000.000 VND"},
+        {"filename": "docx_02_de_xuat_du_an_rag.docx", "anchor": "2 x NVIDIA L40S 48GB VRAM | 35.000.000 VND"}
+      ]
+    },
+    {
+      "id": "M07", "type": "multi_hop", "source_type": "native",
+      "question": "Bản tin công nghệ và báo cáo tài chính cùng nhắc đến nghị định nào về dữ liệu, và mỗi tài liệu đề xuất cách xử lý ra sao?",
+      "reference_answer": "Cả hai cùng nhắc Nghị định 13/2023/NĐ-CP. Bản tin công nghệ cho rằng phải xây dựng pipeline xử lý On-Premise hoặc Cloud nội địa; báo cáo tài chính đề xuất xử lý dữ liệu in-memory, không lưu file tạm trên ổ đĩa nếu không được cấp phép.",
+      "expected_facts": [["13/2023"], ["On-Premise", "on premise", "nội địa"], ["in-memory", "in memory"]],
+      "evidence": [
+        {"filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf", "anchor": "Nghị định 13/2023"},
+        {"filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf", "anchor": "On-Premise hoặc Cloud nội địa"},
+        {"filename": "pdf_text_02_bao_cao_tai_chinh_quy.pdf", "anchor": "xử lý dữ liệu in-memory"}
+      ]
+    },
+    {
+      "id": "M08", "type": "multi_hop", "source_type": "mixed",
+      "question": "Tổng tiền hàng trước thuế trên hóa đơn VAT là bao nhiêu, và con số đó lớn hơn hay nhỏ hơn tổng giá trị hợp đồng dịch vụ CNTT?",
+      "reference_answer": "Tổng tiền hàng trước thuế trên hóa đơn là 950.000.000 VND, lớn hơn tổng giá trị hợp đồng dịch vụ CNTT là 850.000.000 VNĐ (đã gồm VAT).",
+      "expected_facts": [["950.000.000", "950 triệu"], ["850.000.000", "850 triệu"]],
+      "evidence": [
+        {"filename": "pdf_scan_01_hoa_don_vat.pdf", "anchor": "950.000.000"},
+        {"filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf", "anchor": "3.1 Tổng giá trị hợp đồng: 850.000.000 VNĐ"}
+      ]
+    },
+    {
+      "id": "M09", "type": "multi_hop", "source_type": "mixed",
+      "question": "Ai là người đại diện Bên A trong biên bản nghiệm thu, và người đó có mã nhân viên gì trong danh sách nhân sự?",
+      "reference_answer": "Đại diện Bên A là ông Nguyễn Văn Nam, Tổng Giám đốc; trong danh sách nhân sự ông có mã nhân viên NV0101.",
+      "expected_facts": [["Nguyễn Văn Nam"], ["NV0101"]],
+      "evidence": [
+        {"filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf", "anchor": "Nguyn Văn Nam"},
+        {"filename": "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx", "anchor": "NV0101 | Nguyễn Văn Nam"}
+      ]
+    },
+    {
+      "id": "U01", "type": "unanswerable", "source_type": "native",
+      "question": "Hợp đồng dịch vụ CNTT quy định mức phạt vi phạm hợp đồng là bao nhiêu phần trăm?",
+      "reference_answer": "Không đủ thông tin: hợp đồng không có điều khoản phạt vi phạm.",
+      "expected_facts": [], "evidence": []
+    },
+    {
+      "id": "U02", "type": "unanswerable", "source_type": "native",
+      "question": "Doanh thu thuần quý 1/2026 của Công ty Cổ phần Công nghệ Thông minh Việt là bao nhiêu?",
+      "reference_answer": "Không đủ thông tin: báo cáo chỉ có số liệu quý 2 và quý 3 năm 2026.",
+      "expected_facts": [], "evidence": []
+    },
+    {
+      "id": "U03", "type": "unanswerable", "source_type": "native",
+      "question": "Mức lương cơ bản hiện tại của nhân viên Trần Thu Trang là bao nhiêu?",
+      "reference_answer": "Không đủ thông tin: danh sách nhân sự không ghi lương, và chức danh Data Processing Specialist không có trong khung lương của quy chế.",
+      "expected_facts": [], "evidence": []
+    },
+    {
+      "id": "U04", "type": "unanswerable", "source_type": "native",
+      "question": "Số điện thoại liên hệ của Phạm Hoàng Long là gì?",
+      "reference_answer": "Không đủ thông tin: ô số điện thoại của Phạm Hoàng Long trong danh sách nhân sự để trống.",
+      "expected_facts": [], "evidence": []
+    },
+    {
+      "id": "U05", "type": "unanswerable", "source_type": "native",
+      "question": "Dự án DA-06 được phê duyệt ngân sách vào ngày nào?",
+      "reference_answer": "Không đủ thông tin: kế hoạch ngân sách chỉ có các dự án DA-01 đến DA-05.",
+      "expected_facts": [], "evidence": []
+    },
+    {
+      "id": "U06", "type": "unanswerable", "source_type": "scanned",
+      "question": "Tỷ giá USD/VND áp dụng trên hóa đơn VAT là bao nhiêu?",
+      "reference_answer": "Không đủ thông tin: hóa đơn thanh toán bằng VND và không ghi tỷ giá.",
+      "expected_facts": [], "evidence": []
+    },
+    {
+      "id": "U07", "type": "unanswerable", "source_type": "native",
+      "question": "Theo bản đề xuất dự án, Milestone 06 có thời hạn hoàn thành khi nào?",
+      "reference_answer": "Không đủ thông tin: bản đề xuất chỉ có 05 cột mốc, từ Milestone 01 đến Milestone 05.",
+      "expected_facts": [], "evidence": []
+    }
+  ]
+}

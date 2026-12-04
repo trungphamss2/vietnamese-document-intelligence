@@ -13,6 +13,7 @@ and Avg/p50/p95 latencies across all 16 Vietnamese queries.
 import json
 import math
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Set, Tuple
@@ -24,6 +25,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.core.config import settings
+from app.evaluation.rag_eval import normalize_for_match
 from app.schemas.chunk import HybridSearchRequest, TextChunk
 from app.services.bm25_service import BM25Service
 from app.services.document_parser import DocumentParser
@@ -39,112 +41,112 @@ BENCHMARK_QUERIES = [
         "query_id": "Q01",
         "query": "Điều khoản hiệu lực hợp đồng và bảo mật thông tin dịch vụ CNTT",
         "expected_domain": "hop_dong_dich_vu_cntt",
-        "relevant_chunk_indices": [8, 9],
+        "relevant_anchors": ["liệu API, hướng", "liệu huấn luyện"],
         "category": "Legal/Contract",
     },
     {
         "query_id": "Q02",
         "query": "Lộ trình tạm ứng thanh toán dịch vụ phần mềm và thuế suất GTGT 10%",
         "expected_domain": "hop_dong_dich_vu_cntt",
-        "relevant_chunk_indices": [6],
+        "relevant_anchors": ["trình thanh toán"],
         "category": "Finance/Contract",
     },
     {
         "query_id": "Q03",
         "query": "Báo cáo hoạt động kinh doanh doanh thu thuần và lợi nhuận gộp sau thuế quý 3",
         "expected_domain": "bao_cao_tai_chinh",
-        "relevant_chunk_indices": [0, 4, 5],
+        "relevant_anchors": ["CÔNG NGHỆ THÔNG", "tính: Triệu Việt", "nhuận gộp 18.700"],
         "category": "Finance/Report",
     },
     {
         "query_id": "Q04",
         "query": "Phân tích rủi ro tài chính và biến động chi phí vận hành doanh nghiệp",
         "expected_domain": "bao_cao_tai_chinh",
-        "relevant_chunk_indices": [6, 7, 8],
+        "relevant_anchors": ["và Vector Database", "Tình trạng khan", "Nghị định 13/2023/NĐ-CP"],
         "category": "Finance/Risk",
     },
     {
         "query_id": "Q05",
         "query": "Hóa đơn giá trị gia tăng số tiền thanh toán thuế VAT thiết bị mạng",
         "expected_domain": "hoa_don_vat",
-        "relevant_chunk_indices": [1, 2, 7],
+        "relevant_anchors": ["Server H100 GPU", "tin hàng (Total", "TNG (VAT INVOICE)"],
         "category": "Invoice/Scanned",
     },
     {
         "query_id": "Q06",
         "query": "Mã số thuế đơn vị bán hàng và tổng tiền thanh toán hóa đơn điện tử",
         "expected_domain": "hoa_don_vat",
-        "relevant_chunk_indices": [0, 2, 8],
+        "relevant_anchors": ["CÔ PHÀN THU'O'NG", "tin hàng (Total", "DANG QUÉT SCAN)"],
         "category": "Invoice/Tax",
     },
     {
         "query_id": "Q07",
         "query": "Biên bản nghiệm thu và bàn giao sản phẩm dự án nền tảng AI",
         "expected_domain": "bien_ban_nghiem_thu",
-        "relevant_chunk_indices": [1, 2, 3],
+        "relevant_anchors": ["BIÊN BÁN NGHIÊM", "LIĘU THÔNG MINH", "Module trích xut"],
         "category": "Operations/Handover",
     },
     {
         "query_id": "Q08",
         "query": "Đánh giá tiêu chí kỹ thuật bàn giao hệ thống và chữ ký đại diện hai bên",
         "expected_domain": "bien_ban_nghiem_thu",
-        "relevant_chunk_indices": [2, 6],
+        "relevant_anchors": ["LIĘU THÔNG MINH", "25/25 test cases"],
         "category": "Operations/Criteria",
     },
     {
         "query_id": "Q09",
         "query": "Quy chế làm việc văn hóa ứng xử nội bộ và chính sách làm việc hybrid",
         "expected_domain": "quy_che_noi_bo",
-        "relevant_chunk_indices": [0, 2, 3, 4],
+        "relevant_anchors": ["QUY CHẾ QUẢN LÝ", "CHƯƠNG I: QUY ĐỊNH", "khung bậc lương,", "linh hoạt (Hybrid"],
         "category": "Policy/HR",
     },
     {
         "query_id": "Q10",
         "query": "Khung bậc lương kỹ sư AI và chính sách khen thưởng milestone",
         "expected_domain": "quy_che_noi_bo",
-        "relevant_chunk_indices": [5, 6, 7, 8, 10, 11],
+        "relevant_anchors": ["CHƯƠNG II: KHUNG", "thuật, mức lương", "/ Data Engineer", "Lead AI Architect", "chế thưởng hoàn", "tượng thụ hưởng"],
         "category": "HR/Salary",
     },
     {
         "query_id": "Q11",
         "query": "Bản đề xuất dự án phát triển hệ thống Document Intelligence và RAG tiếng Việt",
         "expected_domain": "de_xuat_du_an_rag",
-        "relevant_chunk_indices": [0, 1, 4],
+        "relevant_anchors": ["NỀN TẢNG DOCUMENT", "thống Trích xuất", "liệu tiếng Việt"],
         "category": "AI Proposal",
     },
     {
         "query_id": "Q12",
         "query": "Lộ trình 5 cột mốc triển khai và dự toán hạ tầng GPU Cloud cho RAG",
         "expected_domain": "de_xuat_du_an_rag",
-        "relevant_chunk_indices": [6, 7, 8, 9, 10, 11, 12, 13],
+        "relevant_anchors": ["triển khai thành", "Pipeline & REST", "| Hybrid Vector", "Frontend & Production", "3. DỰ TOÁN NGÂN", "đoạn thử nghiệm", "| GPU Inference", "| Cloud Storage"],
         "category": "Technical/Roadmap",
     },
     {
         "query_id": "Q13",
         "query": "Bảng tính kế hoạch phân bổ ngân sách chi tiết chi phí quý 1 năm 2026",
         "expected_domain": "ke_hoach_ngan_sach",
-        "relevant_chunk_indices": [0, 1, 2, 3, 4, 5],
+        "relevant_anchors": ["Hệ thống Document", "tầng Vector Database", "Small LLM tiếng", "CT-001 | 2026-01-20T09:30:00", "CT-003 | 2026-02-10T11:00:00", "CT-005 | 2026-03-15T10:20:00"],
         "category": "Budget/Spreadsheet",
     },
     {
         "query_id": "Q14",
         "query": "Danh sách nhân sự phân công phụ trách dự án và theo dõi ngày nghỉ phép",
         "expected_domain": "quan_ly_nhan_su",
-        "relevant_chunk_indices": [0, 1, 2, 3, 4, 5],
+        "relevant_anchors": ["NV0101 | Nguyễn", "Lead AI Architect", "| Data Processing", "PC-01 | Pipeline", "PC-03 | FastAPI", "Bảng (TheoDoiNghiPhep): |"],
         "category": "HR/Spreadsheet",
     },
     {
         "query_id": "Q15",
         "query": "Bảng báo giá các gói dịch vụ Starter Pro Enterprise hạ tầng Cloud Server và API",
         "expected_domain": "bang_gia_dich_vu_cloud",
-        "relevant_chunk_indices": [0, 1, 2],
+        "relevant_anchors": ["THUẬT TIÊU CHUẨN", "Khởi động (Starter", "xuất API 10.000"],
         "category": "Cloud/Pricing",
     },
     {
         "query_id": "Q16",
         "query": "Bản tin đổi mới công nghệ và xu hướng ứng dụng trí tuệ nhân tạo Việt Nam",
         "expected_domain": "ban_tin_cong_nghe",
-        "relevant_chunk_indices": [0, 2],
+        "relevant_anchors": ["VIỆT NAM Chuyên", "kiến trúc Document"],
         "category": "Tech/Newsletter",
     },
 ]
@@ -171,15 +173,22 @@ def load_or_parse_chunks() -> List[TextChunk]:
 
 
 def build_ground_truth_chunk_ids(chunks: List[TextChunk]) -> Dict[str, Set[str]]:
-    """Resolve exact relevant chunk_id sets for each query based on verified chunk indices."""
+    """Resolve the relevant chunk_ids of each query from text anchors inside the expected document.
+
+    Anchors (not chunk indices) keep the ground truth valid when chunking changes; each anchor was
+    chosen to occur in exactly one chunk of its document.
+    """
     gt_map: Dict[str, Set[str]] = {}
     for q in BENCHMARK_QUERIES:
-        rel_ids: Set[str] = set()
         domain = q["expected_domain"]
-        target_indices = set(q["relevant_chunk_indices"])
-        for c in chunks:
-            if domain in c.filename.lower() and c.chunk_index in target_indices:
-                rel_ids.add(c.chunk_id)
+        doc_chunks = [c for c in chunks if domain in c.filename.lower()]
+        rel_ids: Set[str] = set()
+        for anchor in q["relevant_anchors"]:
+            needle = normalize_for_match(anchor)
+            matches = [c.chunk_id for c in doc_chunks if needle in normalize_for_match(c.text)]
+            if not matches:
+                print(f"[WARNING] {q['query_id']}: anchor {anchor!r} matches no chunk; ground truth incomplete.")
+            rel_ids.update(matches)
         gt_map[q["query_id"]] = rel_ids
     return gt_map
 
@@ -275,11 +284,11 @@ def run_benchmark(k: int = 5, candidate_limit: int = 20) -> Dict[str, Any]:
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats(0)
 
-    # Build fresh BM25 index synced with the 10 documents
-    bm25_path = PROJECT_ROOT / "data" / "bm25_index.json"
-    if bm25_path.exists():
-        bm25_path.unlink()
-    bm25 = BM25Service(storage_path=str(bm25_path))
+    # Build a fresh BM25 index for the benchmark in a temporary file. It must not overwrite the
+    # application's data/bm25_index.json: these chunks get new chunk_ids, so the app's BM25 index would
+    # no longer match the chunk_ids stored in its Qdrant collection.
+    bm25_tmp = tempfile.TemporaryDirectory(prefix="m04_bm25_")
+    bm25 = BM25Service(storage_path=str(Path(bm25_tmp.name) / "bm25_index.json"))
     by_doc: Dict[str, List[TextChunk]] = {}
     for c in chunks:
         by_doc.setdefault(c.document_id, []).append(c)
@@ -420,11 +429,12 @@ def run_benchmark(k: int = 5, candidate_limit: int = 20) -> Dict[str, Any]:
             "peak_reserved_vram_mb": round(torch.cuda.max_memory_reserved(0) / (1024 ** 2), 1),
         }
 
-    # Cleanup eval collection in Qdrant
+    # Cleanup eval collection in Qdrant and the temporary BM25 index
     try:
         vector_store.client.delete_collection("vietnamese_documents_m04_eval")
     except Exception:
         pass
+    bm25_tmp.cleanup()
 
     return {
         "metadata": {

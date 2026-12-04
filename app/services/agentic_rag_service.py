@@ -3,7 +3,7 @@
 import logging
 import time
 from functools import lru_cache
-from typing import Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.config import settings
 from app.core.exceptions import AgenticRAGError, LLMClientError
@@ -15,7 +15,12 @@ from app.schemas.rag import (
 )
 from app.services.agentic_rag_graph import AgenticRAGState, build_agentic_rag_graph
 from app.services.hybrid_search_service import HybridSearchService, get_hybrid_search_service
-from app.services.llm_service import BaseLLMClient, get_llm_client
+from app.services.llm_service import (
+    BaseLLMClient,
+    UsageCountingLLMClient,
+    get_llm_client,
+    track_llm_usage,
+)
 from app.services.rag_tools import create_hybrid_search_tool
 
 logger = logging.getLogger(__name__)
@@ -49,13 +54,22 @@ class AgenticRAGService:
         if self._compiled_graph is None:
             hybrid_tool = create_hybrid_search_tool(self.hybrid_search_service)
             self._compiled_graph = build_agentic_rag_graph(
-                llm_client=self.llm_client,
+                llm_client=UsageCountingLLMClient(self.llm_client),
                 hybrid_search_tool=hybrid_tool,
             )
         return self._compiled_graph
 
     def answer_query(self, request: RAGQueryRequest) -> RAGQueryResponse:
         """Execute Agentic RAG workflow for a user query and return grounded answer + citations."""
+        response, _ = self.answer_query_with_evidence(request)
+        return response
+
+    def answer_query_with_evidence(self, request: RAGQueryRequest) -> Tuple[RAGQueryResponse, List[Dict[str, Any]]]:
+        """Like ``answer_query``, but also return the full evidence chunks the answer was generated from.
+
+        The API response only carries short citation excerpts; evaluation (e.g. RAGAS faithfulness and
+        context recall) needs the complete retrieved contexts.
+        """
         clean_query = (request.query or "").strip()
         if not clean_query:
             raise AgenticRAGError("Query cannot be empty.")
@@ -96,7 +110,8 @@ class AgenticRAGService:
 
         try:
             graph = self._get_graph()
-            final_state = graph.invoke(initial_state, config={"recursion_limit": 20})
+            with track_llm_usage() as usage:
+                final_state = graph.invoke(initial_state, config={"recursion_limit": 20})
         except LLMClientError:
             raise
         except AgenticRAGError:
@@ -120,9 +135,10 @@ class AgenticRAGService:
             insufficient_evidence=insufficient,
             validation_passed=bool(final_state.get("validation_passed", False)),
             execution_time_ms=duration_ms,
+            **usage.as_metadata(),
         )
 
-        return RAGQueryResponse(
+        response = RAGQueryResponse(
             query=clean_query,
             answer=final_state.get("answer", ""),
             citations=citations,
@@ -130,6 +146,7 @@ class AgenticRAGService:
             status="insufficient_evidence" if insufficient else "answered",
             metadata=metadata,
         )
+        return response, list(final_state.get("evidence_chunks") or [])
 
 
 @lru_cache(maxsize=1)

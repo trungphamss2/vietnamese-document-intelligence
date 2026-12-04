@@ -1,0 +1,6 @@
+# Optional evaluation extras (LLM-judged RAG metrics). Not needed to run the API.
+#   pip install -r requirements-eval.txt
+# ragas 0.4.4 was verified to resolve with this project's Python 3.13 environment; it upgrades
+# langchain-core to 1.9.x and adds openai, instructor, datasets and langchain-community.
+-r requirements.txt
+ragas==0.4.4
