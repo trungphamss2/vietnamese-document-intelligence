@@ -94,6 +94,8 @@ class AgenticRAGService:
             "max_tool_calls": settings.RAG_MAX_TOOL_CALLS,
             "max_sub_queries": settings.RAG_MAX_SUB_QUERIES,
             "max_evidence_chunks": settings.RAG_MAX_EVIDENCE_CHUNKS,
+            "numeric_guardrail": settings.RAG_ENABLE_NUMERIC_GUARDRAIL,
+            "unsupported_numbers": None,
             "route": "simple",
             "sub_queries": [],
             "pending_queries": [],
@@ -144,6 +146,7 @@ class AgenticRAGService:
             execution_time_ms=duration_ms,
             evidence_chars=final_state.get("evidence_chars"),
             compressed_evidence_chars=final_state.get("compressed_evidence_chars"),
+            unsupported_numbers=final_state.get("unsupported_numbers"),
             **usage.as_metadata(),
         )
 

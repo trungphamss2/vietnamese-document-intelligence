@@ -77,6 +77,11 @@ class RAGExecutionMetadata(BaseModel):
     compressed_evidence_chars: Optional[int] = Field(
         default=None, ge=0, description="Characters of evidence sent to the LLM after compression (None if off)"
     )
+    unsupported_numbers: Optional[List[str]] = Field(
+        default=None,
+        description="Numbers in the answer not found in the cited evidence (None if the guardrail is off "
+        "or no answer was checked)",
+    )
 
 
 class RAGQueryResponse(BaseModel):

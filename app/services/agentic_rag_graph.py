@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.core.config import settings
 from app.core.exceptions import AgenticRAGError, LLMClientError
+from app.services.answer_guardrails import find_unsupported_numbers
 from app.services.context_compressor import ContextCompressor
 from app.services.llm_service import BaseLLMClient, extract_json_object
 
@@ -56,6 +57,7 @@ class AgenticRAGState(TypedDict):
     max_tool_calls: int
     max_sub_queries: int
     max_evidence_chunks: int
+    numeric_guardrail: bool
 
     route: Literal["simple", "multi_hop"]
     sub_queries: List[str]
@@ -73,6 +75,7 @@ class AgenticRAGState(TypedDict):
     insufficient_evidence: bool
     missing_query: Optional[str]
 
+    unsupported_numbers: Optional[List[str]]
     validation_passed: bool
     validation_feedback: str
     generation_retries: int
@@ -452,10 +455,33 @@ def build_agentic_rag_graph(
                 }
             )
 
+        unsupported_numbers: Optional[List[str]] = None
+        if state.get("numeric_guardrail"):
+            unsupported_numbers = find_unsupported_numbers(
+                answer=str(state.get("answer") or ""),
+                evidence_texts=[str(evidence_by_id[cid].get("text", "")) for cid in valid_cited_ids],
+                question=state.get("original_query"),
+            )
+            if unsupported_numbers and gen_retries < 1:
+                logger.info("Numeric guardrail: unsupported numbers %s; regenerating once.", unsupported_numbers)
+                return {
+                    "generation_retries": gen_retries + 1,
+                    "validation_passed": False,
+                    "validation_feedback": (
+                        "Các số liệu sau không có trong các chunk đã trích dẫn: "
+                        f"{', '.join(unsupported_numbers)}. Chỉ dùng số liệu có trong bằng chứng; nếu số liệu "
+                        "nằm ở chunk khác thì trích dẫn đúng chunk đó."
+                    ),
+                    "retry_action": "retry_generate",
+                }
+
+        # A number still unsupported after the retry is reported, not hidden: the answer is kept (the check
+        # can be wrong, e.g. for numbers written in words in the source) but validation does not pass.
         return {
             "citations": citations,
             "cited_chunk_ids": valid_cited_ids,
-            "validation_passed": True,
+            "unsupported_numbers": unsupported_numbers,
+            "validation_passed": not unsupported_numbers,
             "validation_feedback": "",
             "retry_action": "finalize",
         }

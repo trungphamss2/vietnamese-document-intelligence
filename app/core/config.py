@@ -102,6 +102,8 @@ class Settings(BaseSettings):
     RAG_COMPRESSION_THRESHOLD: float = 0.02  # keep units scoring at least this (reranker sigmoid score)
     RAG_COMPRESSION_MIN_KEEP_UNITS: int = 2  # always keep this many best units per chunk
     RAG_COMPRESSION_MIN_CHUNK_CHARS: int = 200  # shorter chunks are sent unchanged
+    # Numeric guardrail (M06): every number in an answer must be backed by the cited evidence
+    RAG_ENABLE_NUMERIC_GUARDRAIL: bool = False
 
 
     model_config = SettingsConfigDict(

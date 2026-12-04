@@ -134,6 +134,7 @@ def evaluate_item(
         total_tokens=meta.total_tokens,
         evidence_chars=meta.evidence_chars,
         compressed_evidence_chars=meta.compressed_evidence_chars,
+        unsupported_numbers=meta.unsupported_numbers,
         cited_chunk_ids=[c.chunk_id for c in response.citations],
         retrieved_chunk_ids=[c["chunk_id"] for c in evidence_chunks],
     )
@@ -175,11 +176,12 @@ def run_items(
 
 
 def load_previous_results(
-    path: Path, llm_model: str, context_compression: bool = False
+    path: Path, llm_model: str, context_compression: bool = False, numeric_guardrail: bool = False
 ) -> Dict[str, Dict[str, Any]]:
     """Successful rows of an earlier report for --resume (errored questions are run again).
 
-    The earlier report must come from the same LLM and compression setting, so one report never mixes runs.
+    The earlier report must come from the same LLM and the same M06 feature flags, so one report never
+    mixes runs. Reports written before a flag existed ran with it off.
     """
     if not path.exists():
         return {}
@@ -188,12 +190,13 @@ def load_previous_results(
     previous_model = previous_config.get("llm_model")
     if previous_model != llm_model:
         _fail(f"{path.name} was produced with LLM '{previous_model}', not '{llm_model}'; use another --tag.")
-    previous_compression = bool(previous_config.get("context_compression", False))
-    if previous_compression != context_compression:
-        _fail(
-            f"{path.name} was produced with RAG_ENABLE_CONTEXT_COMPRESSION={previous_compression}, "
-            f"but it is now {context_compression}; use another --tag."
-        )
+    for key, setting, current in (
+        ("context_compression", "RAG_ENABLE_CONTEXT_COMPRESSION", context_compression),
+        ("numeric_guardrail", "RAG_ENABLE_NUMERIC_GUARDRAIL", numeric_guardrail),
+    ):
+        previous_value = bool(previous_config.get(key, False))
+        if previous_value != current:
+            _fail(f"{path.name} was produced with {setting}={previous_value}, but it is now {current}; use another --tag.")
     return {r["id"]: r for r in previous.get("results", []) if not r.get("error")}
 
 
@@ -237,13 +240,14 @@ def write_reports(report: Dict[str, Any], out_dir: Path, tag: str) -> None:
         f"# Agentic RAG Evaluation Report ({tag})",
         "",
         f"- **Date**: {cfg['timestamp']}  |  **Commit**: `{cfg['git_commit']}`  |  **Dataset**: v{cfg['dataset_version']} ({cfg['items_evaluated']} questions)",
-        f"- **LLM**: `{cfg['llm_model']}`  |  **top_k**: {cfg['top_k']}  |  **reranking**: {cfg['enable_reranking']}  |  **compression**: {cfg.get('context_compression', False)}  |  **RAGAS**: {cfg['ragas_model'] or 'off'}",
+        f"- **LLM**: `{cfg['llm_model']}`  |  **top_k**: {cfg['top_k']}  |  **reranking**: {cfg['enable_reranking']}  |  **compression**: {cfg.get('context_compression', False)}  |  **numeric guardrail**: {cfg.get('numeric_guardrail', False)}  |  **RAGAS**: {cfg['ragas_model'] or 'off'}",
         "",
         "## Behaviour",
         "",
         f"- False refusal rate (answerable questions refused): **{_pct(summary['false_refusal_rate'])}**",
         f"- Unsupported answer rate (unanswerable questions answered): **{_pct(summary['unsupported_answer_rate'])}**",
         f"- Errors: **{summary['errors']}**",
+        f"- Answers flagged by the numeric guardrail: **{summary.get('numeric_guardrail_flags', 0)}**",
         "",
         "## Metrics by group",
         "",
@@ -330,7 +334,12 @@ def main() -> None:
 
     report_path = args.output_dir / f"rag_eval_report_{args.tag}.json"
     previous = (
-        load_previous_results(report_path, llm_client.model, settings.RAG_ENABLE_CONTEXT_COMPRESSION)
+        load_previous_results(
+            report_path,
+            llm_client.model,
+            context_compression=settings.RAG_ENABLE_CONTEXT_COMPRESSION,
+            numeric_guardrail=settings.RAG_ENABLE_NUMERIC_GUARDRAIL,
+        )
         if args.resume
         else {}
     )
@@ -380,6 +389,7 @@ def main() -> None:
             "candidate_limit": settings.RAG_CANDIDATE_LIMIT,
             "enable_reranking": settings.RAG_ENABLE_RERANKING,
             "context_compression": settings.RAG_ENABLE_CONTEXT_COMPRESSION,
+            "numeric_guardrail": settings.RAG_ENABLE_NUMERIC_GUARDRAIL,
             "max_evidence_chunks": settings.RAG_MAX_EVIDENCE_CHUNKS,
             "ragas_model": ragas_scorer.model if ragas_scorer else None,
             "wall_time_s": round(time.perf_counter() - started, 1),

@@ -213,4 +213,6 @@ def aggregate_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
         "false_refusal_rate": _fraction(sum(not r["answered"] for r in answerable), len(answerable)),
         "unsupported_answer_rate": _fraction(sum(r["answered"] for r in unanswerable), len(unanswerable)),
         "errors": sum(1 for r in results if r.get("error")),
+        # Answers whose numbers were still not found in the cited evidence (guardrail on)
+        "numeric_guardrail_flags": sum(1 for r in results if r.get("unsupported_numbers")),
     }

@@ -177,6 +177,7 @@ vietnamese-document-intelligence/
 │   ├── services/
 │   │   ├── __init__.py               # Service layer exports
 │   │   ├── agentic_rag_graph.py      # LangGraph StateGraph workflow, nodes & conditional routing (M05)
+│   │   ├── answer_guardrails.py      # Numeric grounding check of generated answers (M06)
 │   │   ├── context_compressor.py     # Reranker-based sentence/row compression of evidence (M06)
 │   │   ├── agentic_rag_service.py    # High-level Agentic RAG service decoupled from FastAPI routes (M05)
 │   │   ├── bm25_service.py           # BM25 sparse retrieval, Vietnamese NFC tokenizer & persistence (M04)
@@ -224,6 +225,7 @@ vietnamese-document-intelligence/
 ├── tests/
 │   ├── __init__.py
 │   ├── test_agentic_rag.py           # LangGraph routing, multi-hop tools, citations & /rag/query API (M05)
+│   ├── test_answer_guardrails.py     # Numeric grounding guardrail and its regeneration loop (M06)
 │   ├── test_bm25.py                  # BM25 indexing, persistence, Vietnamese tokenization & deletion
 │   ├── test_chunking.py              # Intelligent chunking & table header preservation
 │   ├── test_context_compression.py   # Contextual compression units, fallbacks & LangGraph wiring (M06)
@@ -364,6 +366,7 @@ Copy-Item .env.example .env
 | `RAG_COMPRESSION_THRESHOLD` | `0.02` | Minimum reranker score (0–1) for a sentence or row to be kept |
 | `RAG_COMPRESSION_MIN_KEEP_UNITS` | `2` | Best-scoring units always kept per chunk, whatever their score |
 | `RAG_COMPRESSION_MIN_CHUNK_CHARS` | `200` | Chunks shorter than this are sent unchanged |
+| `RAG_ENABLE_NUMERIC_GUARDRAIL` | `False` | Check every number in an answer against the cited evidence; regenerate once, then flag |
 
 ### LLM Provider Setup (OpenAI or Local vLLM)
 
@@ -788,12 +791,13 @@ curl.exe -X POST "http://127.0.0.1:8000/rag/query" `
     "completion_tokens": 185,
     "total_tokens": 2495,
     "evidence_chars": 3120,
-    "compressed_evidence_chars": null
+    "compressed_evidence_chars": null,
+    "unsupported_numbers": null
   }
 }
 ```
 
-`llm_calls` counts the chat completions made for the query (router + generation, plus retries and follow-up hops). The token fields are the provider-reported `usage` totals and are `null` when the provider does not report usage. `evidence_chars` is the size of the retrieved evidence text; `compressed_evidence_chars` is what was actually sent to the LLM when contextual compression is enabled (`null` when it is off).
+`llm_calls` counts the chat completions made for the query (router + generation, plus retries and follow-up hops). The token fields are the provider-reported `usage` totals and are `null` when the provider does not report usage. `evidence_chars` is the size of the retrieved evidence text; `compressed_evidence_chars` is what was actually sent to the LLM when contextual compression is enabled (`null` when it is off). `unsupported_numbers` lists numbers of the answer that the numeric guardrail could not find in the cited evidence (`[]` when all were found, `null` when the guardrail is off or the query was refused); a non-empty list also sets `validation_passed` to `false`.
 
 **Error Responses**: Returns `400` for blank queries, `422` for empty/invalid JSON payloads, `502` on upstream LLM provider errors, and `504` on LLM timeouts. Private chain-of-thought is never exposed.
 
@@ -989,6 +993,22 @@ Offline calibration (2026-12-04, no LLM): top-5 hybrid results for the 40 answer
 
 The default (0.02 / 2) keeps every evidence anchor and removes about 13% of the evidence text. Keeping only one unit per chunk saves about 30%, and at threshold 0.01 it still kept every anchor here, but the margin is thin: at 0.02 it already dropped the evidence of two multi-hop questions, so the default stays conservative. The effect on answer quality and tokens has **not been measured with an LLM yet**: run `python scripts/evaluate_rag.py --tag compression` with compression enabled and compare it with the baseline report (`--resume` refuses to mix runs with different compression settings).
 
+### 7. Numeric Grounding Guardrail (Milestone 06)
+
+With `RAG_ENABLE_NUMERIC_GUARDRAIL=True`, every number in a generated answer (amounts, percentages, dates, counts, codes) must appear in the chunks the answer cites, or in the question. The check is deterministic and makes no extra LLM call. If a number is missing, the answer is regenerated once with feedback naming the number; if it is still missing, the answer is returned with `unsupported_numbers` set and `validation_passed=false` rather than being hidden or turned into a refusal, because the check itself can be wrong.
+
+A number matches when one of its readings matches the evidence: Vietnamese and English separators (`1.200.000.000` and `1,2 tỷ`), unit words (`58.200 triệu` against a table in millions), and dates written differently (`28/04/2026`, `28 tháng 4 năm 2026`). Sums and differences of two evidence numbers are accepted for comparison answers (`cao hơn 50.000.000`, `tăng 15.7 điểm`), but only between decimals or numbers of at least 1000; small integers must appear literally.
+
+Offline check (2026-12-04, no LLM, `data/rag_eval_report_baseline.json`):
+
+| Check | Result |
+| --- | --- |
+| Correct baseline answers (S01–S21) flagged | 0 / 21 |
+| Reference answers of all 40 answerable questions flagged | 1 / 40 (S13 mentions "quý 2" from a chunk the reference does not cite) |
+| Baseline answers with one number deliberately changed, caught | 20 / 21 |
+
+**Limitation**: matching is by value, not by position, so a wrong small number is missed when the same value appears elsewhere in the cited chunks (the missed case changed `02 ngày` to `03 ngày` in a chunk that also contains a 3). Numbers written only in words are not checked. Like compression, the guardrail is off by default and its effect on real LLM answers has not been measured yet.
+
 ---
 
 ## 13. Testing
@@ -1041,12 +1061,12 @@ pytest -v tests/test_regressions_audit.py
 # 12. RAG evaluation set, scoring and LLM usage tracking (Milestone 06 preparation)
 pytest -v tests/test_rag_eval.py tests/test_evaluate_rag_script.py tests/test_llm_usage.py
 
-# 13. Contextual compression (Milestone 06)
-pytest -v tests/test_context_compression.py
+# 13. Contextual compression and numeric guardrail (Milestone 06)
+pytest -v tests/test_context_compression.py tests/test_answer_guardrails.py
 ```
 
 > [!NOTE]
-> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **202 passed** across all 16 test modules with Qdrant running on `localhost:6333`.
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **215 passed** across all 17 test modules with Qdrant running on `localhost:6333`.
 
 ---
 
@@ -1104,7 +1124,8 @@ pytest -v tests/test_context_compression.py
   - [x] Preparation: per-request LLM token/call tracking, 47-question evaluation set with anchor-based evidence, `scripts/evaluate_rag.py` harness with optional RAGAS metrics
   - [ ] Baseline measurement of the Milestone 05 pipeline against a real LLM (21/47 questions done)
   - [x] Sentence-level contextual compression for retrieved chunks (off by default; LLM evaluation pending)
-  - [ ] Hallucination detection guardrails and factuality checking
+  - [x] Numeric grounding guardrail: numbers in answers must be backed by cited evidence (off by default; LLM evaluation pending)
+  - [ ] Further hallucination guardrails (claim-level factuality checking)
   - [ ] Automated RAG evaluation pipeline using RAGAS (TruLens deferred unless needed)
 
 - [ ] **Milestone 07: Scalable Asynchronous Queue & Distributed Processing**

@@ -189,3 +189,15 @@ def test_aggregate_reports_refusal_error_rates_and_groups():
     assert summary["by_type"]["simple"]["mean_latency_ms"] == 200.0
     assert summary["by_type"]["simple"]["mean_total_tokens"] == 500
     assert summary["by_source_type"]["scanned"]["count"] == 1
+
+
+def test_aggregate_counts_answers_flagged_by_the_numeric_guardrail():
+    rows = [
+        {"id": "S1", "type": "simple", "source_type": "native", "answered": True, "correct_behaviour": True,
+         "unsupported_numbers": ["03"]},
+        {"id": "S2", "type": "simple", "source_type": "native", "answered": True, "correct_behaviour": True,
+         "unsupported_numbers": []},
+        {"id": "S3", "type": "simple", "source_type": "native", "answered": True, "correct_behaviour": True},
+    ]
+
+    assert aggregate_results(rows)["numeric_guardrail_flags"] == 1
