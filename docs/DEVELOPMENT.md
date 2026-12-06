@@ -12,6 +12,7 @@ vietnamese-document-intelligence/
 │   │   │   ├── __init__.py
 │   │   │   ├── documents.py          # POST /documents/parse
 │   │   │   ├── indexing.py           # POST /documents/index, /search/vector, /search/hybrid, GET /documents, DELETE /documents/{id}
+│   │   │   ├── jobs.py               # POST /documents/index/async, GET /jobs/{job_id} (M07 background indexing)
 │   │   │   └── rag.py                # POST /rag/query (Milestone 05 Agentic RAG)
 │   │   └── __init__.py
 │   ├── core/
@@ -23,6 +24,7 @@ vietnamese-document-intelligence/
 │   │   ├── __init__.py
 │   │   ├── chunk.py                  # TextChunk, SearchRequest/Response, HybridSearchRequest/Response
 │   │   ├── document.py               # DocumentSegment, DocumentParseResponse, HealthResponse
+│   │   ├── jobs.py                   # IndexJobResponse, JobStatus, JobError (M07)
 │   │   └── rag.py                    # RAGQueryRequest, RAGCitation, RAGExecutionMetadata, RAGQueryResponse
 │   ├── services/
 │   │   ├── __init__.py               # Service layer exports
@@ -35,6 +37,8 @@ vietnamese-document-intelligence/
 │   │   ├── document_router.py        # Per-page native vs OCR routing analysis
 │   │   ├── embedding_service.py      # BGE-M3 FP16 inference, adaptive batching, CPU fallback
 │   │   ├── hybrid_search_service.py  # Dense + BM25 + RRF fusion + Reranking orchestrator (M04)
+│   │   ├── index_jobs.py             # In-process bounded job queue with one worker thread (M07)
+│   │   ├── indexing_pipeline.py      # Parse, chunk, embed, store one document (sync route and jobs)
 │   │   ├── layout_processor.py       # 2-column reading order, bounding boxes, table reconstruction
 │   │   ├── llm_service.py            # Configurable OpenAI-compatible / local vLLM HTTPX client (M05)
 │   │   ├── ocr_engine.py             # PaddleOCR Vietnamese inference engine
@@ -85,6 +89,7 @@ vietnamese-document-intelligence/
 │   ├── test_embedding.py             # BGE-M3 FP16, CPU fallback, numerical consistency
 │   ├── test_evaluate_rag_script.py   # Offline tests for scripts/evaluate_rag.py and the RAGAS adapter
 │   ├── test_hybrid_search.py         # RRF fusion, deduplication & /search/hybrid API
+│   ├── test_index_jobs.py            # Background indexing jobs, queue limit & /jobs API (M07)
 │   ├── test_indexing_api.py          # /documents/index, /search/vector, delete
 │   ├── test_llm_usage.py             # Per-request LLM call and token usage tracking
 │   ├── test_ocr_pipeline.py          # OCR detection, layout, 2-column, routing
@@ -156,7 +161,10 @@ pytest -v tests/test_context_compression.py tests/test_answer_guardrails.py
 
 # 14. Web UI and document listing (Milestone 09)
 pytest -v tests/test_web_ui.py
+
+# 15. Background indexing jobs (Milestone 07)
+pytest -v tests/test_index_jobs.py
 ```
 
 > [!NOTE]
-> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **229 passed** across all 18 test modules with Qdrant running on `localhost:6333`.
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **236 passed** across all 19 test modules (2026-12-06) with Qdrant running on `localhost:6333`.

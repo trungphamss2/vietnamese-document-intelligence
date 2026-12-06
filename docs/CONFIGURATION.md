@@ -14,6 +14,9 @@ Copy-Item .env.example .env
 | `VERSION` | `"0.1.0"` | Current API version |
 | `ENVIRONMENT` | `"development"` | Runtime mode (`development`, `staging`, `production`) |
 | `MAX_FILE_SIZE_BYTES` | `20971520` | Upload file ceiling in bytes (20 MB) |
+| `ASYNC_INDEXING_ENABLED` | `True` | Enable `POST /documents/index/async` and `GET /jobs/{job_id}` (background indexing, M07) |
+| `INDEX_JOB_MAX_PENDING` | `10` | Waiting background jobs allowed before uploads are refused with HTTP 429 (each holds its file in memory) |
+| `INDEX_JOB_HISTORY` | `100` | Finished jobs kept in memory for `GET /jobs/{job_id}` |
 | `OCR_ENABLED` | `True` | Enable OCR for scanned pages without text layers |
 | `OCR_LANG` | `"vi"` | PaddleOCR recognition language |
 | `OCR_USE_GPU` | `True` | Allow OCR engine to leverage CUDA if available |

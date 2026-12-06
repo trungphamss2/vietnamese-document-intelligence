@@ -140,6 +140,57 @@ curl.exe -X POST "http://127.0.0.1:8000/documents/index" `
 
 ---
 
+## `POST /documents/index/async` *(Background Indexing, M07)*
+
+Same form parameters and the same result as `POST /documents/index`, but the request returns at once with a job and the work runs in the background. Use it when indexing can take longer than a proxy keeps a request open: a scanned PDF needs OCR on CPU (minutes per document), while a Cloudflare tunnel cuts requests after about 100 s (HTTP 524). The web UI uses this endpoint.
+
+- Jobs run **one at a time** in submission order, in one worker thread inside the API process (PaddleOCR is not thread-safe and the GPU is shared, so parallel jobs would not be faster).
+- The file type is checked before queueing (HTTP 415); size and empty-file limits are the same as the synchronous endpoint (413, 400).
+- HTTP 429 when `INDEX_JOB_MAX_PENDING` jobs are already waiting.
+- Jobs are kept **in memory**: a server restart forgets queued and finished jobs (a queued document is then not indexed and must be uploaded again).
+- HTTP 404 when `ASYNC_INDEXING_ENABLED=False`.
+
+**Example Request:**
+
+```bash
+curl -X POST "http://127.0.0.1:8000/documents/index/async"   -F "file=@data/raw/pdf/pdf_scan_02_bien_ban_nghiem_thu.pdf"
+```
+
+**Example Response (HTTP 202 Accepted):**
+
+```json
+{
+  "job_id": "eac166dde50346bbaf8184ccea19989b",
+  "filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf",
+  "status": "queued",
+  "stage": null,
+  "queue_position": 0,
+  "created_at": "2026-12-06T15:04:52.373355Z",
+  "started_at": null,
+  "finished_at": null,
+  "result": null,
+  "error": null
+}
+```
+
+---
+
+## `GET /jobs/{job_id}`
+
+State of a background indexing job. Poll it (the web UI polls every 2 s) until `status` is `succeeded` or `failed`.
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `queued`, `running`, `succeeded` or `failed` |
+| `stage` | While running: `parsing` (includes OCR), `chunking`, `embedding`, `storing`; `done` when finished |
+| `queue_position` | While queued: number of jobs ahead (`0` = next); otherwise `null` |
+| `result` | When succeeded: the same object `POST /documents/index` returns |
+| `error` | When failed: `{"status_code": ..., "detail": ...}`, with the HTTP status the synchronous endpoint would have returned (`415`, `400`, `422` for an unreadable or encrypted file, `500` for OCR/embedding/Qdrant/BM25 failures) |
+
+HTTP 404 for an unknown job id: never created, forgotten after a restart, or dropped once `INDEX_JOB_HISTORY` newer jobs have finished.
+
+---
+
 ## `POST /search/vector` *(Dense Search Baseline)*
 
 Performs cosine semantic vector search across all indexed chunks in Qdrant.

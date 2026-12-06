@@ -129,7 +129,7 @@ The whole stack keeps running on this machine (GPU, Qdrant, BM25); a Cloudflare 
 Limits to know:
 
 - The quick-tunnel address changes every time `cloudflared` restarts. A fixed address (e.g. `rag.<your-domain>`) needs a domain added to a free Cloudflare account and a named tunnel.
-- Cloudflare closes a request after about 100 seconds (HTTP 524). RAG answers take 10–50 s, but indexing a scanned PDF (~60 s per OCR page) can exceed it; indexing still finishes on the server, so press "Tải lại" after a while.
+- Cloudflare closes a request after about 100 seconds (HTTP 524). RAG answers take 10–50 s. Uploads in the web UI go through background indexing (`POST /documents/index/async`, see [API.md](API.md)): the upload returns at once and the page polls the job, so a scanned PDF that needs minutes of OCR is not cut off. Calling the synchronous `POST /documents/index` through the tunnel can still hit the limit.
 - The free LLM quota (50 requests/day, ~2–4 per question) is shared by everyone using the link.
 - Uploaded documents and questions reach this machine and the LLM provider: do not upload confidential documents.
 

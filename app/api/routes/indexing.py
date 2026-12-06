@@ -5,20 +5,19 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.api.uploads import read_upload_limited
-from app.core.config import settings
 from app.core.exceptions import (
     BM25Error,
-    CorruptedDocumentError,
+    ChunkingError,
     DocumentParserException,
+    EmbeddingEngineError,
     EmptyFileError,
-    EncryptedDocumentError,
     HybridSearchError,
     OCREngineError,
     RerankerError,
     UnsupportedFileTypeError,
+    VectorStoreError,
 )
 from app.schemas.chunk import (
-    ChunkingConfig,
     DeleteDocumentResponse,
     DocumentListResponse,
     HybridSearchRequest,
@@ -31,7 +30,7 @@ from app.services.bm25_service import BM25Service, get_bm25_service
 from app.services.document_parser import DocumentParser
 from app.services.embedding_service import EmbeddingService, get_embedding_service
 from app.services.hybrid_search_service import HybridSearchService, get_hybrid_search_service
-from app.services.text_chunker import IntelligentTextChunker
+from app.services.indexing_pipeline import index_document_content
 from app.services.vector_store import QdrantVectorStore, get_vector_store
 
 router = APIRouter(tags=["Indexing & Search"])
@@ -80,84 +79,52 @@ def index_document(
     bm25_service: BM25Service = Depends(get_bm25_service),
 ) -> IndexResponse:
     """Parse, chunk, embed and index an uploaded document."""
-    start_time = time.perf_counter()
-
     if not file.filename:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Filename cannot be empty.",
         )
 
-    # 1. Read document content in chunks (413 when too large, 400 when empty)
+    # Read document content in chunks (413 when too large, 400 when empty)
     content = read_upload_limited(file)
 
-    # 2. Parse document via DocumentParser (Milestone 01-02 pipeline)
     try:
-        parsed_doc = parser.parse(
+        return index_document_content(
             filename=file.filename,
             content=content,
+            parser=parser,
+            embedder=embedder,
+            vector_store=vector_store,
+            bm25_service=bm25_service,
+            document_id=document_id,
             enable_ocr=enable_ocr,
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
         )
-
-    except UnsupportedFileTypeError as exc:
-        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=exc.message)
-    except EmptyFileError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.message)
-    except EncryptedDocumentError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.message)
-    except CorruptedDocumentError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.message)
-    except OCREngineError as exc:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=exc.message)
     except DocumentParserException as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.message)
+        raise HTTPException(status_code=indexing_error_status(exc), detail=exc.message)
 
-    # 3. Intelligent chunking
-    config = ChunkingConfig(
-        chunk_size=settings.CHUNK_SIZE if chunk_size is None else chunk_size,
-        chunk_overlap=settings.CHUNK_OVERLAP if chunk_overlap is None else chunk_overlap,
-        min_chunk_size=settings.MIN_CHUNK_SIZE,
-        merge_tail_below=settings.CHUNK_MERGE_TAIL_BELOW,
-    )
-    chunker = IntelligentTextChunker(config=config)
-    doc_id = document_id or IntelligentTextChunker.document_id_from_content(file.filename, content)
-    chunks = chunker.chunk_document(document=parsed_doc, document_id=doc_id)
 
-    if not chunks:
-        # Edge case: empty document text — ensure any stale BM25/Qdrant entries are cleaned
-        vector_store.delete_by_document_id(doc_id)
-        bm25_service.delete_by_document_id(doc_id)
-        duration_ms = (time.perf_counter() - start_time) * 1000
-        return IndexResponse(
-            document_id=doc_id,
-            filename=file.filename,
-            total_segments=parsed_doc.total_segments,
-            total_chunks=0,
-            vector_dimension=settings.EMBEDDING_DIM,
-            processing_time_ms=round(duration_ms, 2),
-            collection_name=vector_store.collection_name,
-            status="indexed_empty",
-        )
+# Infrastructure failures are server errors; other domain errors describe a bad document
+_SERVER_ERRORS = (
+    OCREngineError,
+    EmbeddingEngineError,
+    VectorStoreError,
+    BM25Error,
+    ChunkingError,
+)
 
-    # 4. Dense embedding generation via BAAI/bge-m3
-    texts = [c.text for c in chunks]
-    vectors = embedder.embed_texts(texts=texts)
 
-    # 5. Qdrant upsert + BM25 synchronized indexing (with deduplication on document_id)
-    vector_store.upsert_chunks(chunks=chunks, vectors=vectors, document_id=doc_id)
-    bm25_service.index_chunks(chunks=chunks, document_id=doc_id)
-
-    duration_ms = (time.perf_counter() - start_time) * 1000
-    return IndexResponse(
-        document_id=doc_id,
-        filename=file.filename,
-        total_segments=parsed_doc.total_segments,
-        total_chunks=len(chunks),
-        vector_dimension=len(vectors[0]) if vectors else settings.EMBEDDING_DIM,
-        processing_time_ms=round(duration_ms, 2),
-        collection_name=vector_store.collection_name,
-        status="indexed",
-    )
+def indexing_error_status(exc: DocumentParserException) -> int:
+    """HTTP status for a domain error raised while indexing a document (sync route and background jobs)."""
+    if isinstance(exc, UnsupportedFileTypeError):
+        return status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
+    if isinstance(exc, EmptyFileError):
+        return status.HTTP_400_BAD_REQUEST
+    if isinstance(exc, _SERVER_ERRORS):
+        return status.HTTP_500_INTERNAL_SERVER_ERROR
+    # Encrypted, corrupted or otherwise unreadable documents
+    return status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 @router.post(

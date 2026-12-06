@@ -29,6 +29,7 @@ async function api(path, options = {}) {
     throw new Error("Không kết nối được máy chủ (máy chủ đang tắt hoặc mất mạng).");
   }
   if (response.ok) return response.json();
+  if (options.allowNotFound && response.status === 404) return null;
 
   let detail = "";
   try {
@@ -37,7 +38,7 @@ async function api(path, options = {}) {
   } catch (_) {
     detail = "";
   }
-  const messages = {
+  const messages = Object.assign({
     401: "API key không đúng hoặc chưa nhập.",
     413: "File vượt quá 20 MB.",
     415: "Định dạng file không được hỗ trợ (chỉ PDF, DOCX, XLSX).",
@@ -45,7 +46,7 @@ async function api(path, options = {}) {
     502: "Lỗi từ nhà cung cấp LLM (có thể đã hết lượt miễn phí trong ngày).",
     504: "LLM phản hồi quá lâu. Thử lại sau.",
     524: "Hết thời gian chờ qua Cloudflare (quá 100 giây). Máy chủ có thể vẫn đang xử lý.",
-  };
+  }, options.errorMessages || {});
   const base = messages[response.status] || `Lỗi máy chủ (HTTP ${response.status}).`;
   throw new Error(detail && response.status !== 401 ? `${base} Chi tiết: ${detail}` : base);
 }
@@ -194,6 +195,63 @@ async function deleteDocument(doc) {
 
 $("refresh-docs").addEventListener("click", loadDocuments);
 
+const STAGE_LABELS = {
+  parsing: "đang đọc tài liệu (file scan cần OCR, có thể vài phút mỗi trang)",
+  chunking: "đang chia đoạn",
+  embedding: "đang tạo vector",
+  storing: "đang lưu vào chỉ mục",
+};
+const JOB_ERROR_MESSAGES = {
+  400: "File rỗng.",
+  415: "Định dạng file không được hỗ trợ (chỉ PDF, DOCX, XLSX).",
+  422: "Không đọc được tài liệu (file hỏng hoặc có mật khẩu).",
+  500: "Lỗi máy chủ khi lập chỉ mục.",
+};
+const UPLOAD_ERRORS = { 429: "Hàng đợi lập chỉ mục đang đầy. Thử lại sau ít phút." };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function describeJob(job) {
+  if (job.status === "queued") {
+    return job.queue_position
+      ? `Đang chờ trong hàng đợi (${job.queue_position} tài liệu phía trước)…`
+      : "Đang chờ đến lượt…";
+  }
+  return `Đang xử lý "${job.filename}": ${STAGE_LABELS[job.stage] || "đang bắt đầu"}…`;
+}
+
+// Background indexing: queue the file, then poll the job (no request lasts long enough to hit
+// Cloudflare's ~100 s limit). Falls back to the synchronous endpoint when the server disables jobs.
+async function indexInBackground(form, onProgress) {
+  let job = await api("/documents/index/async", {
+    method: "POST",
+    body: form,
+    allowNotFound: true,
+    errorMessages: UPLOAD_ERRORS,
+  });
+  if (job === null) {
+    onProgress("Đang xử lý (máy chủ không bật chạy nền, cần giữ trang mở)…");
+    return api("/documents/index", { method: "POST", body: form });
+  }
+  let failures = 0;
+  while (job.status === "queued" || job.status === "running") {
+    onProgress(describeJob(job));
+    await sleep(2000);
+    try {
+      job = await api(`/jobs/${encodeURIComponent(job.job_id)}`);
+      failures = 0;
+    } catch (err) {
+      failures += 1; // tolerate a few dropped polls (tunnel hiccup); the job keeps running server-side
+      if (failures >= 5) throw new Error(`Mất kết nối khi theo dõi tiến độ. ${err.message}`);
+    }
+  }
+  if (job.status === "failed") {
+    const err = job.error || {};
+    const base = JOB_ERROR_MESSAGES[err.status_code] || "Lập chỉ mục thất bại.";
+    throw new Error(err.detail ? `${base} Chi tiết: ${err.detail}` : base);
+  }
+  return job.result;
+}
+
 $("upload-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const file = $("upload-file").files[0];
@@ -202,13 +260,15 @@ $("upload-form").addEventListener("submit", async (event) => {
   const result = $("upload-result");
   button.disabled = true;
   result.className = "muted";
-  result.textContent = `Đang xử lý "${file.name}"…`;
+  result.textContent = `Đang tải lên "${file.name}"…`;
   show(result, true);
   const form = new FormData();
   form.append("file", file);
   form.append("enable_ocr", $("upload-ocr").checked ? "true" : "false");
   try {
-    const data = await api("/documents/index", { method: "POST", body: form });
+    const data = await indexInBackground(form, (text) => {
+      result.textContent = text;
+    });
     result.className = "success";
     result.textContent =
       `Đã lập chỉ mục "${data.filename}": ${data.total_chunks} đoạn, ` +

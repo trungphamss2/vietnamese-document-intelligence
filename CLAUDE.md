@@ -7,7 +7,7 @@ trong `.claude/rules/` (tự nạp khi làm việc với file tương ứng); qu
 
 Pipeline đọc tài liệu tiếng Việt (PDF/DOCX/XLSX, cả bản scan) → chunk → BGE-M3 + Qdrant + BM25 → hybrid
 search + reranker → Agentic RAG (LangGraph) trả lời có trích dẫn. M01–M05 hoàn thành; M06 (nén ngữ cảnh,
-guardrails, đánh giá) đang làm. Tóm tắt và bảng kết quả: `README.md`; chi tiết trong `docs/` (bảng thư mục bên dưới).
+guardrails, đánh giá), M07 (index chạy nền: `app/services/index_jobs.py`) và M09 (web UI) đang làm. Tóm tắt và bảng kết quả: `README.md`; chi tiết trong `docs/` (bảng thư mục bên dưới).
 
 | Thư mục | Nội dung |
 | --- | --- |

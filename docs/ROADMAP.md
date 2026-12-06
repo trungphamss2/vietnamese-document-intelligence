@@ -43,18 +43,20 @@
   - [ ] Further hallucination guardrails (claim-level factuality checking)
   - [ ] Automated RAG evaluation pipeline using RAGAS (TruLens deferred unless needed)
 
-- [ ] **Milestone 07: Scalable Asynchronous Queue & Distributed Processing**
+- [ ] **Milestone 07: Scalable Asynchronous Queue & Distributed Processing** *(in progress)*
 
-  - Background asynchronous task workers via Celery and Redis
-  - Document ingestion job status tracking and webhook notifications
-  - Batch document processing queue for large enterprise backlogs
+  - [x] Background indexing: `POST /documents/index/async` returns a job id at once, `GET /jobs/{job_id}` reports status, stage, queue position, result or error (see [API.md](API.md)). One in-process worker runs jobs in order (OCR is not thread-safe, the GPU is shared), with a bounded queue (HTTP 429 when full). Checked end to end on 2026-12-06 on an isolated collection: a scanned PDF ran 77.7 s in the background while the upload request returned in under 15 s, and a DOCX submitted next waited 77.3 s in the queue, then ran in 0.3 s
+  - [x] Web UI uploads through background jobs and shows progress
+  - [ ] Jobs survive a restart (persisted job store); today a restart forgets queued and finished jobs
+  - [ ] External queue (Celery or RQ with Redis) and workers in separate processes or machines; the job manager depends only on one callable per job so it can be swapped behind the same API. Celery has no official Windows support, which is why the first version runs in-process
+  - [ ] Job completion webhooks and batch upload of many documents
 
 - [ ] **Milestone 09: Web UI & Free Public Access** *(in progress)*
 
   - [x] Static web UI served by FastAPI at `/ui`: question answering with citations, document upload, listing (`GET /documents`) and deletion; API key kept per browser tab
   - [x] Public access through a Cloudflare quick tunnel from this machine (no rented hosting; see [SETUP.md](SETUP.md))
   - [ ] Fixed address on a personal domain through a named Cloudflare tunnel
-  - [ ] Background indexing so scanned uploads are not cut off by the tunnel's ~100 s request limit (depends on Milestone 07)
+  - [x] Background indexing so scanned uploads are not cut off by the tunnel's ~100 s request limit (Milestone 07)
 
 - [ ] **Milestone 08: Production Observability, Tracing & Containerized Deployment**
 

@@ -184,7 +184,7 @@ Then open <http://127.0.0.1:8000/> for the web UI or <http://127.0.0.1:8000/docs
 | **M04** | Hybrid retrieval (dense + BM25) & cross-encoder reranking | Completed |
 | **M05** | Agentic RAG with LangGraph & multi-hop reasoning | Completed |
 | **M06** | Contextual compression, guardrails & evaluation | In progress |
-| **M07** | Asynchronous queue & distributed processing (Redis / Celery) | Planned |
+| **M07** | Asynchronous queue & distributed processing (background indexing jobs done; Redis / Celery planned) | In progress |
 | **M08** | Observability, tracing & containerized deployment | Planned |
 | **M09** | Web UI & free public access | In progress |
 

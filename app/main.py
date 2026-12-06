@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import documents, indexing, rag
+from app.api.routes import documents, indexing, jobs, rag
 from app.api.security import require_api_key
 from app.core.config import settings
 from app.core.exceptions import DocumentParserException
@@ -38,6 +38,7 @@ app.add_middleware(
 _protected = [Depends(require_api_key)]
 app.include_router(documents.router, dependencies=_protected)
 app.include_router(indexing.router, dependencies=_protected)
+app.include_router(jobs.router, dependencies=_protected)
 app.include_router(rag.router, dependencies=_protected)
 
 # Web UI (M09): static page that calls the API above with the user's X-API-Key. The page holds no data,

@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     # Supported file extensions
     SUPPORTED_EXTENSIONS: Set[str] = {".pdf", ".docx", ".xlsx"}
 
+    # Background indexing (M07): POST /documents/index/async queues the work and returns a job id at once.
+    # One worker runs the jobs in order (OCR is not thread-safe and the GPU is shared); uploads beyond
+    # INDEX_JOB_MAX_PENDING waiting jobs are refused with 429. Jobs live in memory: a restart forgets them.
+    ASYNC_INDEXING_ENABLED: bool = True
+    INDEX_JOB_MAX_PENDING: int = 10
+    INDEX_JOB_HISTORY: int = 100  # finished jobs kept for GET /jobs/{job_id}
+
     # OCR & Vision Layout Configuration (Milestone 02)
     OCR_ENABLED: bool = True
     OCR_LANG: str = "vi"
