@@ -264,3 +264,15 @@ def test_resume_rejects_report_made_with_a_different_guardrail_setting(evaluate_
     assert set(evaluate_rag.load_previous_results(path, "m:free", numeric_guardrail=False)) == {"S1"}
     with pytest.raises(SystemExit):
         evaluate_rag.load_previous_results(path, "m:free", numeric_guardrail=True)
+
+
+def test_resume_rejects_report_made_with_a_different_follow_up_setting(evaluate_rag, tmp_path):
+    path = tmp_path / "rag_eval_report_baseline.json"
+    path.write_text(
+        json.dumps({"config": {"llm_model": "m:free"}, "results": [{"id": "S1", "correct_behaviour": True}]}),
+        encoding="utf-8",
+    )
+
+    assert set(evaluate_rag.load_previous_results(path, "m:free", self_contained_followup=False)) == {"S1"}
+    with pytest.raises(SystemExit):
+        evaluate_rag.load_previous_results(path, "m:free", self_contained_followup=True)

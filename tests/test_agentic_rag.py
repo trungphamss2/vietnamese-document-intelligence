@@ -594,3 +594,64 @@ def test_max_tool_calls_budget_caps_multi_hop_retrieval(monkeypatch):
     assert res.metadata.tool_calls == 2
     assert mock_hybrid.search_hybrid.call_count == 2
 
+
+
+def _run_follow_up_question(monkeypatch, enabled: bool) -> ScriptedLLMClient:
+    """One insufficient answer whose missing_query triggers a second hop, then a final answer."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "RAG_SELF_CONTAINED_FOLLOWUP", enabled)
+    item = HybridSearchResultItem(
+        chunk_id="c1", document_id="d1", filename="bien_ban.pdf", page=1, content_type="paragraph",
+        text="Đại diện Bên A: Ông Nguyễn Văn Nam - Tổng Giám đốc.", score=0.9, rrf_score=0.03,
+    )
+    mock_hybrid = MagicMock()
+    mock_hybrid.search_hybrid.return_value = _make_hybrid_response("q", [item])
+    llm = ScriptedLLMClient(
+        [
+            json.dumps({"route": "simple", "sub_queries": ["Đại diện Bên A là ai?"]}),
+            json.dumps(
+                {
+                    "answer": "Đại diện Bên A là ông Nguyễn Văn Nam; chưa thấy mã nhân viên.",
+                    "cited_chunk_ids": ["c1"],
+                    "insufficient_evidence": True,
+                    "missing_query": "mã nhân viên Nguyễn Văn Nam",
+                }
+            ),
+            json.dumps(
+                {
+                    "answer": "Đại diện Bên A là ông Nguyễn Văn Nam.",
+                    "cited_chunk_ids": ["c1"],
+                    "insufficient_evidence": False,
+                    "missing_query": None,
+                }
+            ),
+        ]
+    )
+    service = AgenticRAGService(llm_client=llm, hybrid_search_service=mock_hybrid)
+    service.answer_query(RAGQueryRequest(query="Đại diện Bên A có mã nhân viên gì?", max_iterations=2))
+    return llm
+
+
+def _generation_system_prompts(llm: ScriptedLLMClient) -> List[str]:
+    return [call["messages"][0]["content"] for call in llm.calls[1:]]
+
+
+def test_self_contained_follow_up_is_off_by_default_and_keeps_the_baseline_prompt(monkeypatch):
+    from app.core.config import Settings
+    from app.services.agentic_rag_graph import GENERATION_SYSTEM_PROMPT
+
+    assert Settings.model_fields["RAG_SELF_CONTAINED_FOLLOWUP"].default is False
+    llm = _run_follow_up_question(monkeypatch, enabled=False)
+
+    assert _generation_system_prompts(llm) == [GENERATION_SYSTEM_PROMPT, GENERATION_SYSTEM_PROMPT]
+
+
+def test_self_contained_follow_up_asks_for_names_and_codes_from_the_evidence(monkeypatch):
+    """M09: a follow-up like 'mã nhân viên của người đại diện Bên A' cannot find the staff row;
+    the query must carry the name the first hop found."""
+    llm = _run_follow_up_question(monkeypatch, enabled=True)
+
+    for prompt in _generation_system_prompts(llm):
+        assert "missing_query" in prompt
+        assert "tên riêng" in prompt and "không dùng đại từ" in prompt

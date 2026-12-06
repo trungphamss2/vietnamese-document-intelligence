@@ -176,7 +176,11 @@ def run_items(
 
 
 def load_previous_results(
-    path: Path, llm_model: str, context_compression: bool = False, numeric_guardrail: bool = False
+    path: Path,
+    llm_model: str,
+    context_compression: bool = False,
+    numeric_guardrail: bool = False,
+    self_contained_followup: bool = False,
 ) -> Dict[str, Dict[str, Any]]:
     """Successful rows of an earlier report for --resume (errored questions are run again).
 
@@ -193,6 +197,7 @@ def load_previous_results(
     for key, setting, current in (
         ("context_compression", "RAG_ENABLE_CONTEXT_COMPRESSION", context_compression),
         ("numeric_guardrail", "RAG_ENABLE_NUMERIC_GUARDRAIL", numeric_guardrail),
+        ("self_contained_followup", "RAG_SELF_CONTAINED_FOLLOWUP", self_contained_followup),
     ):
         previous_value = bool(previous_config.get(key, False))
         if previous_value != current:
@@ -240,7 +245,7 @@ def write_reports(report: Dict[str, Any], out_dir: Path, tag: str) -> None:
         f"# Agentic RAG Evaluation Report ({tag})",
         "",
         f"- **Date**: {cfg['timestamp']}  |  **Commit**: `{cfg['git_commit']}`  |  **Dataset**: v{cfg['dataset_version']} ({cfg['items_evaluated']} questions)",
-        f"- **LLM**: `{cfg['llm_model']}`  |  **top_k**: {cfg['top_k']}  |  **reranking**: {cfg['enable_reranking']}  |  **compression**: {cfg.get('context_compression', False)}  |  **numeric guardrail**: {cfg.get('numeric_guardrail', False)}  |  **RAGAS**: {cfg['ragas_model'] or 'off'}",
+        f"- **LLM**: `{cfg['llm_model']}`  |  **top_k**: {cfg['top_k']}  |  **reranking**: {cfg['enable_reranking']}  |  **compression**: {cfg.get('context_compression', False)}  |  **numeric guardrail**: {cfg.get('numeric_guardrail', False)}  |  **self-contained follow-up**: {cfg.get('self_contained_followup', False)}  |  **RAGAS**: {cfg['ragas_model'] or 'off'}",
         "",
         "## Behaviour",
         "",
@@ -339,6 +344,7 @@ def main() -> None:
             llm_client.model,
             context_compression=settings.RAG_ENABLE_CONTEXT_COMPRESSION,
             numeric_guardrail=settings.RAG_ENABLE_NUMERIC_GUARDRAIL,
+            self_contained_followup=settings.RAG_SELF_CONTAINED_FOLLOWUP,
         )
         if args.resume
         else {}
@@ -390,6 +396,7 @@ def main() -> None:
             "enable_reranking": settings.RAG_ENABLE_RERANKING,
             "context_compression": settings.RAG_ENABLE_CONTEXT_COMPRESSION,
             "numeric_guardrail": settings.RAG_ENABLE_NUMERIC_GUARDRAIL,
+            "self_contained_followup": settings.RAG_SELF_CONTAINED_FOLLOWUP,
             "max_evidence_chunks": settings.RAG_MAX_EVIDENCE_CHUNKS,
             "ragas_model": ragas_scorer.model if ragas_scorer else None,
             "wall_time_s": round(time.perf_counter() - started, 1),

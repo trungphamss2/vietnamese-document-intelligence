@@ -35,6 +35,12 @@ class ChunkingConfig(BaseModel):
     chunk_overlap: int = Field(default=64, description="Overlap between consecutive chunks in characters", ge=0)
     min_chunk_size: int = Field(default=30, description="Minimum acceptable chunk size in characters", ge=10)
     max_tokens: int = Field(default=512, description="Maximum token limit per chunk", ge=32, le=8192)
+    merge_tail_below: int = Field(
+        default=0,
+        description="Append the last fragment of a text segment to the previous chunk when it is shorter "
+        "than this many characters (0 = off)",
+        ge=0,
+    )
 
 
 
@@ -94,6 +100,21 @@ class DeleteDocumentResponse(BaseModel):
     document_id: str = Field(..., description="ID of deleted document")
     status: str = Field(..., description="Deletion result status")
     deleted_points: int = Field(..., description="Number of vectors/points deleted")
+
+
+class IndexedDocument(BaseModel):
+    """One document currently in the search index."""
+
+    document_id: str = Field(..., description="Document identifier")
+    filename: str = Field(..., description="Original filename")
+    chunks: int = Field(..., ge=0, description="Number of indexed chunks")
+
+
+class DocumentListResponse(BaseModel):
+    """Documents currently available for search and RAG."""
+
+    total_documents: int = Field(..., ge=0, description="Number of indexed documents")
+    documents: List[IndexedDocument] = Field(default_factory=list, description="Indexed documents by filename")
 
 
 class HybridSearchRequest(BaseModel):

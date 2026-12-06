@@ -196,3 +196,57 @@ def test_chunk_document_isolation():
     assert chunks_a[0].filename == "doc_a.pdf"
     assert chunks_b[0].filename == "doc_b.pdf"
     assert chunks_a[0].text != chunks_b[0].text
+
+
+# M07 of the RAG evaluation: the last sentence of a two-column PDF page became a 78-character chunk
+# ("Do đó, việc xây dựng pipeline xử lý On-Premise hoặc Cloud nội địa là bắt buộc.") that no query
+# retrieved, because it was cut off from the Decree 13/2023 sentence it concludes.
+_LONG_SENTENCE_1 = "Nghị định 13/2023/NĐ-CP đặt ra rào cản pháp lý nghiêm ngặt cho dữ liệu doanh nghiệp trong nước."
+_LONG_SENTENCE_2 = "Dữ liệu tài liệu doanh nghiệp không được gửi ra các API đám mây nước ngoài không rõ kiểm soát."
+_SHORT_TAIL = "Do đó, pipeline On-Premise là bắt buộc."
+
+
+def _tail_segment() -> DocumentSegment:
+    return DocumentSegment(
+        segment_id=1,
+        segment_type=SegmentType.TEXT,
+        page=1,
+        text=f"{_LONG_SENTENCE_1} {_LONG_SENTENCE_2} {_SHORT_TAIL}",
+        layout_type="paragraph",
+    )
+
+
+def _chunk_tail_segment(merge_tail_below: int):
+    config = ChunkingConfig(
+        chunk_size=200, chunk_overlap=0, min_chunk_size=20, merge_tail_below=merge_tail_below
+    )
+    return IntelligentTextChunker(config=config).chunk_segment(
+        segment=_tail_segment(), document_id="doc_tail", filename="ban_tin.pdf"
+    )
+
+
+def test_short_tail_stays_a_separate_chunk_when_merging_is_off():
+    chunks = _chunk_tail_segment(merge_tail_below=0)
+
+    assert [c.text for c in chunks] == [f"{_LONG_SENTENCE_1} {_LONG_SENTENCE_2}", _SHORT_TAIL]
+
+
+def test_short_tail_is_merged_into_the_previous_chunk_when_enabled():
+    chunks = _chunk_tail_segment(merge_tail_below=60)
+
+    assert [c.text for c in chunks] == [f"{_LONG_SENTENCE_1} {_LONG_SENTENCE_2} {_SHORT_TAIL}"]
+    assert chunks[0].token_count == IntelligentTextChunker.estimate_tokens(chunks[0].text)
+
+
+def test_tail_at_or_above_the_threshold_stays_separate():
+    chunks = _chunk_tail_segment(merge_tail_below=len(_SHORT_TAIL))
+
+    assert len(chunks) == 2
+
+
+def test_tail_merging_is_off_by_default_and_read_from_settings(monkeypatch):
+    from app.core.config import Settings, settings
+
+    assert Settings.model_fields["CHUNK_MERGE_TAIL_BELOW"].default == 0
+    monkeypatch.setattr(settings, "CHUNK_MERGE_TAIL_BELOW", 60)
+    assert IntelligentTextChunker().config.merge_tail_below == 60

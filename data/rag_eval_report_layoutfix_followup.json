@@ -1,0 +1,118 @@
+{
+  "config": {
+    "timestamp": "2026-12-06 21:04:55",
+    "git_commit": "6f4c8da",
+    "dataset": "D:\\rag\\vietnamese-document-intelligence\\data\\ground_truth\\rag_eval_dataset.json",
+    "dataset_version": "1.0-draft",
+    "items_evaluated": 1,
+    "items_selected": 1,
+    "llm_model": "nvidia/nemotron-3.5-super-vl:free",
+    "llm_base_url_is_local": false,
+    "top_k": 5,
+    "candidate_limit": 20,
+    "enable_reranking": true,
+    "context_compression": false,
+    "numeric_guardrail": false,
+    "self_contained_followup": true,
+    "max_evidence_chunks": 10,
+    "ragas_model": null,
+    "wall_time_s": 25.4,
+    "complete": true,
+    "stop_reason": null,
+    "remaining_ids": []
+  },
+  "summary": {
+    "overall": {
+      "count": 1,
+      "correct_behaviour_rate": 1.0,
+      "mean_fact_recall": 1.0,
+      "mean_evidence_retrieved": 1.0,
+      "mean_evidence_cited": 1.0,
+      "mean_citation_precision": 1.0,
+      "mean_latency_ms": 25344.14,
+      "mean_total_tokens": 8229,
+      "mean_llm_calls": 3,
+      "mean_evidence_chars": 4014,
+      "mean_compressed_evidence_chars": null
+    },
+    "by_type": {
+      "multi_hop": {
+        "count": 1,
+        "correct_behaviour_rate": 1.0,
+        "mean_fact_recall": 1.0,
+        "mean_evidence_retrieved": 1.0,
+        "mean_evidence_cited": 1.0,
+        "mean_citation_precision": 1.0,
+        "mean_latency_ms": 25344.14,
+        "mean_total_tokens": 8229,
+        "mean_llm_calls": 3,
+        "mean_evidence_chars": 4014,
+        "mean_compressed_evidence_chars": null
+      }
+    },
+    "by_source_type": {
+      "mixed": {
+        "count": 1,
+        "correct_behaviour_rate": 1.0,
+        "mean_fact_recall": 1.0,
+        "mean_evidence_retrieved": 1.0,
+        "mean_evidence_cited": 1.0,
+        "mean_citation_precision": 1.0,
+        "mean_latency_ms": 25344.14,
+        "mean_total_tokens": 8229,
+        "mean_llm_calls": 3,
+        "mean_evidence_chars": 4014,
+        "mean_compressed_evidence_chars": null
+      }
+    },
+    "false_refusal_rate": 0.0,
+    "unsupported_answer_rate": null,
+    "errors": 0,
+    "numeric_guardrail_flags": 0
+  },
+  "results": [
+    {
+      "id": "M09",
+      "type": "multi_hop",
+      "source_type": "mixed",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Ai là người đại diện Bên A trong biên bản nghiệm thu, và người đó có mã nhân viên gì trong danh sách nhân sự?",
+      "answer": "Người đại diện Bên A trong biên bản nghiệm thu là Ông Nguyễn Văn Nam (chức vụ Tổng Giám đốc), và mã nhân viên của người đó trong danh sách nhân sự là NV0101.",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Ai là người đại diện Bên A trong biên bản nghiệm thu?",
+        "Mã nhân viên của người đại diện Bên A trong danh sách nhân sự là gì?",
+        "mã nhân viên của Nguyễn Văn Nam trong danh sách nhân sự của Công ty Cổ phần Công nghệ Alpha Việt Nam"
+      ],
+      "latency_ms": 25344.14,
+      "llm_calls": 3,
+      "prompt_tokens": 5513,
+      "completion_tokens": 2716,
+      "total_tokens": 8229,
+      "evidence_chars": 4014,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "cbfd7561-4d8d-45bd-844f-07f6e3498be6",
+        "cf930f1d-6ba9-4f94-ac0e-1325c23a6468"
+      ],
+      "retrieved_chunk_ids": [
+        "cf930f1d-6ba9-4f94-ac0e-1325c23a6468",
+        "61c9655d-94d5-4363-bf0f-3b41891a9d94",
+        "cbfd7561-4d8d-45bd-844f-07f6e3498be6",
+        "85ed1de7-fa43-4b79-939e-a68fc72d6f97",
+        "eb65dcdf-b24d-48cd-a64a-106b215b8403",
+        "e68179ba-348a-4b3d-a802-823235c7aaf6",
+        "70291940-e679-4d77-b057-307de5cc872e",
+        "db224ada-ce7c-443a-9865-777480e49cc7",
+        "d5f86281-85e0-4229-b5a2-c3d407b06ec9"
+      ]
+    }
+  ]
+}

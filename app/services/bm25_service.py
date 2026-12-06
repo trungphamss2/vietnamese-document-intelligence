@@ -195,6 +195,19 @@ class BM25Service:
                 logger.info("Deleted %d BM25 chunks for document_id='%s'.", deleted_count, document_id)
             return deleted_count
 
+    def list_documents(self) -> List[Dict[str, Any]]:
+        """Indexed documents with their chunk counts, sorted by filename (BM25 mirrors Qdrant's chunks)."""
+        with _BM25_LOCK:
+            snapshot = list(self.chunks.values())
+        documents: Dict[str, Dict[str, Any]] = {}
+        for chunk in snapshot:
+            doc_id = str(chunk.get("document_id") or "")
+            entry = documents.setdefault(
+                doc_id, {"document_id": doc_id, "filename": str(chunk.get("filename") or ""), "chunks": 0}
+            )
+            entry["chunks"] += 1
+        return sorted(documents.values(), key=lambda d: (d["filename"].lower(), d["document_id"]))
+
     def search(
         self,
         query: str,

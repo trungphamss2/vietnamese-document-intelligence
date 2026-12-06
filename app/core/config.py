@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     CHUNK_SIZE: int = 512
     CHUNK_OVERLAP: int = 64
     MIN_CHUNK_SIZE: int = 30
+    # A segment's last fragment shorter than this is appended to the previous chunk (0 = off), so a
+    # closing sentence like "Do đó, ..." keeps the context it concludes
+    CHUNK_MERGE_TAIL_BELOW: int = 0
     CHUNK_MAX_TOKENS: int = 512
 
     # Embedding Configuration (Milestone 03)
@@ -104,6 +107,8 @@ class Settings(BaseSettings):
     RAG_COMPRESSION_MIN_CHUNK_CHARS: int = 200  # shorter chunks are sent unchanged
     # Numeric guardrail (M06): every number in an answer must be backed by the cited evidence
     RAG_ENABLE_NUMERIC_GUARDRAIL: bool = False
+    # Follow-up hops (M06): missing_query must name the entities (names, codes) found so far
+    RAG_SELF_CONTAINED_FOLLOWUP: bool = False
 
 
     model_config = SettingsConfigDict(

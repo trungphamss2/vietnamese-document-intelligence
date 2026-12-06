@@ -44,6 +44,15 @@ GENERATION_SYSTEM_PROMPT = (
     'Trả về DUY NHẤT JSON hợp lệ: {{"answer": "...", "cited_chunk_ids": ["..."], "insufficient_evidence": false, "missing_query": null}}'
 )
 
+# Added to the generation prompt when RAG_SELF_CONTAINED_FOLLOWUP is on. The follow-up hop searches with
+# missing_query alone, so a query that refers to an entity indirectly ("mã nhân viên của người đại diện
+# Bên A") cannot find it; the name found in the first hop must be in the query.
+SELF_CONTAINED_FOLLOWUP_RULE = (
+    "\n7. missing_query phải tự đứng được như một truy vấn tìm kiếm: ghi rõ tên riêng, mã số, số hiệu, "
+    "tên tài liệu đã tìm thấy trong bằng chứng; không dùng đại từ hay mô tả gián tiếp "
+    "(ví dụ: viết 'mã nhân viên của Nguyễn Văn Nam' thay vì 'mã nhân viên của người đại diện Bên A')."
+)
+
 
 class AgenticRAGState(TypedDict):
     """Typed state tracked across LangGraph nodes during Agentic RAG execution."""
@@ -58,6 +67,7 @@ class AgenticRAGState(TypedDict):
     max_sub_queries: int
     max_evidence_chunks: int
     numeric_guardrail: bool
+    self_contained_followup: bool
 
     route: Literal["simple", "multi_hop"]
     sub_queries: List[str]
@@ -337,8 +347,11 @@ def build_agentic_rag_graph(
         if feedback:
             user_content += f"\n\nLưu ý sửa lỗi từ bước kiểm tra trước: {feedback}"
 
+        system_prompt = GENERATION_SYSTEM_PROMPT
+        if state.get("self_contained_followup"):
+            system_prompt += SELF_CONTAINED_FOLLOWUP_RULE
         messages = [
-            {"role": "system", "content": GENERATION_SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ]
 

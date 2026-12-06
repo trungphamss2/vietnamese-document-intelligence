@@ -40,6 +40,7 @@ class IntelligentTextChunker:
                 chunk_overlap=settings.CHUNK_OVERLAP,
                 min_chunk_size=settings.MIN_CHUNK_SIZE,
                 max_tokens=settings.CHUNK_MAX_TOKENS,
+                merge_tail_below=settings.CHUNK_MERGE_TAIL_BELOW,
             )
         else:
             self.config = config
@@ -330,12 +331,17 @@ class IntelligentTextChunker:
 
         if current[new_from:]:
             full_text = " ".join(current)
-            if len(full_text) >= self.config.min_chunk_size or not chunks:
+            tail_text = " ".join(current[new_from:])
+            keep_separate = len(full_text) >= self.config.min_chunk_size and not (
+                chunks and len(tail_text) < self.config.merge_tail_below
+            )
+            if keep_separate or not chunks:
                 emit(full_text)
             else:
-                # Short tail: append only its non-overlapping part to the previous chunk
+                # Short tail (below min_chunk_size or merge_tail_below): append only its
+                # non-overlapping part to the previous chunk
                 last = chunks[-1]
-                last.text = f"{last.text} {' '.join(current[new_from:])}"
+                last.text = f"{last.text} {tail_text}"
                 last.token_count = self.estimate_tokens(last.text)
 
         return chunks

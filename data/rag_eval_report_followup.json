@@ -1,0 +1,465 @@
+{
+  "config": {
+    "timestamp": "2026-12-06 18:48:28",
+    "git_commit": "6f4c8da",
+    "dataset": "D:\\rag\\vietnamese-document-intelligence\\data\\ground_truth\\rag_eval_dataset.json",
+    "dataset_version": "1.0-draft",
+    "items_evaluated": 9,
+    "items_selected": 9,
+    "llm_model": "nvidia/nemotron-3.5-super-vl:free",
+    "llm_base_url_is_local": false,
+    "top_k": 5,
+    "candidate_limit": 20,
+    "enable_reranking": true,
+    "context_compression": false,
+    "numeric_guardrail": false,
+    "self_contained_followup": true,
+    "max_evidence_chunks": 10,
+    "ragas_model": null,
+    "wall_time_s": 150.4,
+    "complete": true,
+    "stop_reason": null,
+    "remaining_ids": []
+  },
+  "summary": {
+    "overall": {
+      "count": 9,
+      "correct_behaviour_rate": 1.0,
+      "mean_fact_recall": 0.8519,
+      "mean_evidence_retrieved": 0.963,
+      "mean_evidence_cited": 0.8519,
+      "mean_citation_precision": 0.8519,
+      "mean_latency_ms": 22534.2222,
+      "mean_total_tokens": 6057,
+      "mean_llm_calls": 2.3333,
+      "mean_evidence_chars": 3368.3333,
+      "mean_compressed_evidence_chars": null
+    },
+    "by_type": {
+      "multi_hop": {
+        "count": 9,
+        "correct_behaviour_rate": 1.0,
+        "mean_fact_recall": 0.8519,
+        "mean_evidence_retrieved": 0.963,
+        "mean_evidence_cited": 0.8519,
+        "mean_citation_precision": 0.8519,
+        "mean_latency_ms": 22534.2222,
+        "mean_total_tokens": 6057,
+        "mean_llm_calls": 2.3333,
+        "mean_evidence_chars": 3368.3333,
+        "mean_compressed_evidence_chars": null
+      }
+    },
+    "by_source_type": {
+      "mixed": {
+        "count": 2,
+        "correct_behaviour_rate": 1.0,
+        "mean_fact_recall": 0.5,
+        "mean_evidence_retrieved": 1.0,
+        "mean_evidence_cited": 0.5,
+        "mean_citation_precision": 0.5,
+        "mean_latency_ms": 43187.95,
+        "mean_total_tokens": 8626.5,
+        "mean_llm_calls": 2.5,
+        "mean_evidence_chars": 3398,
+        "mean_compressed_evidence_chars": null
+      },
+      "native": {
+        "count": 7,
+        "correct_behaviour_rate": 1.0,
+        "mean_fact_recall": 0.9524,
+        "mean_evidence_retrieved": 0.9524,
+        "mean_evidence_cited": 0.9524,
+        "mean_citation_precision": 0.9524,
+        "mean_latency_ms": 16633.1571,
+        "mean_total_tokens": 5322.8571,
+        "mean_llm_calls": 2.2857,
+        "mean_evidence_chars": 3359.8571,
+        "mean_compressed_evidence_chars": null
+      }
+    },
+    "false_refusal_rate": 0.0,
+    "unsupported_answer_rate": null,
+    "errors": 0,
+    "numeric_guardrail_flags": 0
+  },
+  "results": [
+    {
+      "id": "M01",
+      "type": "multi_hop",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Tổng giá trị hợp đồng dịch vụ CNTT có bằng ngân sách được duyệt của dự án DA-01 Hệ thống Document Intelligence không?",
+      "answer": "Có. Tổng giá trị hợp đồng dịch vụ CNTT là 850.000.000 VNĐ, bằng ngân sách được duyệt của dự án DA-01 Hệ thống Document Intelligence (850.000.000 VNĐ).",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Ngân sách được duyệt của dự án DA-01 Hệ thống Document Intelligence là bao nhiêu?",
+        "Tổng giá trị hợp đồng dịch vụ CNTT liên quan đến dự án DA-01 là bao nhiêu?"
+      ],
+      "latency_ms": 15335.23,
+      "llm_calls": 2,
+      "prompt_tokens": 2575,
+      "completion_tokens": 1480,
+      "total_tokens": 4055,
+      "evidence_chars": 2856,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "f5affd22-1a09-4b94-86d6-d8e97a0816fc",
+        "c04f8460-f4c5-4b88-96bf-5fed8e50bab1"
+      ],
+      "retrieved_chunk_ids": [
+        "f5affd22-1a09-4b94-86d6-d8e97a0816fc",
+        "a5cfc080-6b3c-4381-8b33-1f73e4709ff4",
+        "281fb0d4-fc33-418d-9e91-3b7bc1e52f3f",
+        "01bdd7ef-9cee-4d78-8149-8567a4a7a54b",
+        "422495df-0947-4e45-b8f7-729e16f871b3",
+        "c04f8460-f4c5-4b88-96bf-5fed8e50bab1",
+        "97d19034-0c93-4bce-88f9-7b627d68c101"
+      ]
+    },
+    {
+      "id": "M02",
+      "type": "multi_hop",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Số tiền đã giải ngân cho dự án DA-01 có khớp với khoản thanh toán đợt 2 của hợp đồng dịch vụ CNTT không?",
+      "answer": "Có, số tiền đã giải ngân cho dự án DA-01 khớp với khoản thanh toán đợt 2 của hợp đồng dịch vụ CNTT. Theo bảng tổng quan ngân sách, dự án DA-01 (Hệ thống Document Intelligence) đã được giải ngân 340.000.000 VND (tỷ lệ 40.0%, ghi chú đã hoàn thành Milestone 01). Theo lộ trình thanh toán trong hợp đồng dịch vụ CNTT, đợt 2 thanh toán 40% giá trị hợp đồng tương đương 340.000.000 VND sau khi bàn giao Milestone 01. Hai con số đều là 340.000.000 VND, do đó khớp nhau.",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Số tiền đã giải ngân cho dự án DA-01 là bao nhiêu?",
+        "Khoản thanh toán đợt 2 của hợp đồng dịch vụ CNTT là bao nhiêu?"
+      ],
+      "latency_ms": 11654.0,
+      "llm_calls": 2,
+      "prompt_tokens": 3161,
+      "completion_tokens": 1268,
+      "total_tokens": 4429,
+      "evidence_chars": 3732,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "f5affd22-1a09-4b94-86d6-d8e97a0816fc",
+        "97d19034-0c93-4bce-88f9-7b627d68c101"
+      ],
+      "retrieved_chunk_ids": [
+        "f5affd22-1a09-4b94-86d6-d8e97a0816fc",
+        "281fb0d4-fc33-418d-9e91-3b7bc1e52f3f",
+        "01bdd7ef-9cee-4d78-8149-8567a4a7a54b",
+        "97d19034-0c93-4bce-88f9-7b627d68c101",
+        "a5cfc080-6b3c-4381-8b33-1f73e4709ff4",
+        "422495df-0947-4e45-b8f7-729e16f871b3",
+        "6214cb91-29bb-497c-8b38-c155537d350d",
+        "171668c5-1eb8-4c32-9d85-03012d5c1d99",
+        "c04f8460-f4c5-4b88-96bf-5fed8e50bab1"
+      ]
+    },
+    {
+      "id": "M03",
+      "type": "multi_hop",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Người đại diện Bên B trong hợp đồng dịch vụ CNTT có chức danh gì trong danh sách nhân sự và điểm KPI quý 3 bao nhiêu?",
+      "answer": "Người đại diện Bên B là bà Lê Thị Mai. Trong danh sách nhân sự, cô ấy giữ chức danh Giám đốc Nghiên cứu và có điểm KPI Quý 3 là 98.",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Ai là người đại diện Bên B trong hợp đồng dịch vụ CNTT?",
+        "Chức danh của người đại diện Bên B trong danh sách nhân sự là gì?",
+        "Điểm KPI quý 3 của người đại diện Bên B là bao nhiêu?",
+        "Tìm mã nhân viên, chức danh và điểm KPI Quý 3 của Lê Thị Mai trong bảng DanhSachNhanSu của tệp xlsx_02_quan_ly_nhan_su_va_du_an.xlsx"
+      ],
+      "latency_ms": 32377.27,
+      "llm_calls": 3,
+      "prompt_tokens": 6094,
+      "completion_tokens": 3705,
+      "total_tokens": 9799,
+      "evidence_chars": 4399,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "171668c5-1eb8-4c32-9d85-03012d5c1d99",
+        "4587245e-8c83-4f69-8a9f-523d4fb9996e"
+      ],
+      "retrieved_chunk_ids": [
+        "171668c5-1eb8-4c32-9d85-03012d5c1d99",
+        "4587245e-8c83-4f69-8a9f-523d4fb9996e",
+        "512a4b9d-a525-49ef-ae37-ff642313485d",
+        "f96bd190-c2b3-49af-9d76-da83af68d065",
+        "2216d795-039d-4197-a48e-dd44f97e89bc",
+        "1b0b19bf-86b9-449b-9b4a-3f034a507691",
+        "9eb23953-37af-489c-b8f6-9f9eb6992670",
+        "6826a756-7461-4d04-810e-ccecaddf8286",
+        "0e9b9589-f1de-4004-93cc-9da1e95703d1",
+        "01bdd7ef-9cee-4d78-8149-8567a4a7a54b"
+      ]
+    },
+    {
+      "id": "M04",
+      "type": "multi_hop",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Phạm Hoàng Long đang phụ trách những dự án nào và đã nghỉ phép năm bao nhiêu ngày?",
+      "answer": "Phạm Hoàng Long đang phụ trách 2 dự án: (1) Pipeline Document Intelligence với vai trò Trưởng nhóm Kỹ thuật, và (2) OCR & Vision Layout Engine với vai trò Nghiên cứu chính. Về nghỉ phép, theo bảng theo dõi nghỉ phép, ông có 1 đơn nghỉ phép năm (mã NP-101) đã được duyệt, tổng số 3 ngày nghỉ.",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Phạm Hoàng Long phụ trách những dự án nào?",
+        "Phạm Hoàng Long đã nghỉ phép năm bao nhiêu ngày?"
+      ],
+      "latency_ms": 10039.97,
+      "llm_calls": 2,
+      "prompt_tokens": 2100,
+      "completion_tokens": 942,
+      "total_tokens": 3042,
+      "evidence_chars": 2285,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "5547b6d9-b71b-4b79-96f5-71bbad127dcc",
+        "0e9b9589-f1de-4004-93cc-9da1e95703d1"
+      ],
+      "retrieved_chunk_ids": [
+        "5547b6d9-b71b-4b79-96f5-71bbad127dcc",
+        "0e9b9589-f1de-4004-93cc-9da1e95703d1",
+        "f96bd190-c2b3-49af-9d76-da83af68d065",
+        "6826a756-7461-4d04-810e-ccecaddf8286",
+        "3ea741f3-2272-476e-8243-068b162fd1f0"
+      ]
+    },
+    {
+      "id": "M05",
+      "type": "multi_hop",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Phạm Hoàng Long giữ chức danh gì và theo quy chế nội bộ thì lương cơ bản của chức danh đó là bao nhiêu?",
+      "answer": "Phạm Hoàng Long giữ chức danh Lead AI Architect. Theo quy chế nội bộ, lương cơ bản của chức danh Lead AI Architect (Level 4) là 65.000.000 - 90.000.000 VND.",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Phạm Hoàng Long giữ chức danh gì?",
+        "Theo quy chế nội bộ, lương cơ bản của chức danh mà Phạm Hoàng Long đang giữ là bao nhiêu?",
+        "lương cơ bản của chức danh Lead AI Architect theo quy chế nội bộ doanh nghiệp"
+      ],
+      "latency_ms": 17414.7,
+      "llm_calls": 3,
+      "prompt_tokens": 5158,
+      "completion_tokens": 1833,
+      "total_tokens": 6991,
+      "evidence_chars": 3519,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "f96bd190-c2b3-49af-9d76-da83af68d065",
+        "29532ef0-dfef-4ce7-8f23-4d9b062f588e"
+      ],
+      "retrieved_chunk_ids": [
+        "29532ef0-dfef-4ce7-8f23-4d9b062f588e",
+        "f96bd190-c2b3-49af-9d76-da83af68d065",
+        "5547b6d9-b71b-4b79-96f5-71bbad127dcc",
+        "6826a756-7461-4d04-810e-ccecaddf8286",
+        "3ea741f3-2272-476e-8243-068b162fd1f0",
+        "7a60b7d4-f420-4b55-80e3-092b6d362360",
+        "0e9b9589-f1de-4004-93cc-9da1e95703d1",
+        "512db07b-b1f7-4e0e-9213-e8cc7898c4ec",
+        "0c8c6ad8-345b-4d23-9451-cfcf76f0c88d"
+      ]
+    },
+    {
+      "id": "M06",
+      "type": "multi_hop",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 0.6666666666666666,
+      "unresolved_anchors": 0,
+      "question": "So sánh giá thuê gói Enterprise Tier trong bảng báo giá cloud với chi phí GPU Inference Server ước tính trong bản đề xuất dự án.",
+      "answer": "Gói Enterprise Tier (Gói Doanh nghiệp) trong bảng báo giá cloud có giá thuê 85.000.000 VND/tháng (chưa gồm VAT 10%). Chi phí ước tính GPU Inference Server (2 x NVIDIA L40S 48GB VRAM) trong bản đề xuất dự án là 35.000.000 VND/tháng. Do đó, gói Enterprise Tier đắt hơn chi phí GPU Inference Server khoảng 50.000.000 VND/tháng (gấp khoảng 2,43 lần).",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Giá thuê gói Enterprise Tier trong bảng báo giá cloud là bao nhiêu?",
+        "Chi phí GPU Inference Server ước tính trong bản đề xuất dự án là bao nhiêu?"
+      ],
+      "latency_ms": 13026.57,
+      "llm_calls": 2,
+      "prompt_tokens": 2895,
+      "completion_tokens": 1572,
+      "total_tokens": 4467,
+      "evidence_chars": 3506,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "373e8661-aaea-4ddb-8ce0-858d1d88b3bd",
+        "9ddda832-039a-4cfb-9aad-a76226b2d186",
+        "4ea02430-aa21-4285-b227-c8ad11592276"
+      ],
+      "retrieved_chunk_ids": [
+        "4ea02430-aa21-4285-b227-c8ad11592276",
+        "a5cfc080-6b3c-4381-8b33-1f73e4709ff4",
+        "b30d36cd-17b4-402d-ad9d-d11cdbe7e471",
+        "a3b6ab75-5c29-42a9-84de-9be98d389fbc",
+        "01bdd7ef-9cee-4d78-8149-8567a4a7a54b",
+        "373e8661-aaea-4ddb-8ce0-858d1d88b3bd",
+        "9ddda832-039a-4cfb-9aad-a76226b2d186",
+        "a60de003-edff-4412-916a-4a140cd8a7c0"
+      ]
+    },
+    {
+      "id": "M07",
+      "type": "multi_hop",
+      "source_type": "native",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 0.6666666666666666,
+      "evidence_retrieved": 0.6666666666666666,
+      "evidence_cited": 0.6666666666666666,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Bản tin công nghệ và báo cáo tài chính cùng nhắc đến nghị định nào về dữ liệu, và mỗi tài liệu đề xuất cách xử lý ra sao?",
+      "answer": "Cả bản tin công nghệ và báo cáo tài chính cùng nhắc đến Nghị định 13/2023/NĐ-CP. Bản tin công nghệ nêu rào cản pháp lý: dữ liệu tài liệu doanh nghiệp không được gửi ra các API đám mây nước ngoài không rõ kiểm soát. Báo cáo tài chính đề xuất biện pháp xử lý: xây dựng cơ chế xử lý dữ liệu in-memory, không lưu trữ file tạm trên ổ đĩa nếu không được cấp phép.",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Bản tin công nghệ nhắc đến nghị định nào về dữ liệu?",
+        "Báo cáo tài chính nhắc đến nghị định nào về dữ liệu?",
+        "Bản tin công nghệ đề xuất cách xử lý dữ liệu theo nghị định đó ra sao?",
+        "Báo cáo tài chính đề xuất cách xử lý dữ liệu theo nghị định đó ra sao?"
+      ],
+      "latency_ms": 16584.36,
+      "llm_calls": 2,
+      "prompt_tokens": 2773,
+      "completion_tokens": 1704,
+      "total_tokens": 4477,
+      "evidence_chars": 3222,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "bcac80e9-ca68-40d5-8dd9-5b8e0eafdb22",
+        "4aa66706-77f0-4e18-aca6-ede1f7a702d7"
+      ],
+      "retrieved_chunk_ids": [
+        "bcac80e9-ca68-40d5-8dd9-5b8e0eafdb22",
+        "4aa66706-77f0-4e18-aca6-ede1f7a702d7",
+        "9d19bf72-ecd1-42d8-8519-eef3457aa7dd",
+        "9329c71c-f7ef-4504-b1f6-49b869934f44",
+        "85c820f9-e749-4b13-a086-44be7f1c8a4f",
+        "2216d795-039d-4197-a48e-dd44f97e89bc",
+        "a8ba30bf-1fa5-4204-8ab7-67447b59e331",
+        "a8052e3d-e228-444b-b50e-e17eafc8431f"
+      ]
+    },
+    {
+      "id": "M08",
+      "type": "multi_hop",
+      "source_type": "mixed",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 1.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 1.0,
+      "citation_precision": 1.0,
+      "unresolved_anchors": 0,
+      "question": "Tổng tiền hàng trước thuế trên hóa đơn VAT là bao nhiêu, và con số đó lớn hơn hay nhỏ hơn tổng giá trị hợp đồng dịch vụ CNTT?",
+      "answer": "Tổng tiền hàng trước thuế trên hóa đơn VAT là 950.000.000 VNĐ. Con số này lớn hơn tổng giá trị hợp đồng dịch vụ CNTT (850.000.000 VNĐ, giá đã bao gồm thuế GTGT 10%).",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Tổng tiền hàng trước thuế trên hóa đơn VAT là bao nhiêu?",
+        "Tổng giá trị hợp đồng dịch vụ CNTT là bao nhiêu?"
+      ],
+      "latency_ms": 12922.67,
+      "llm_calls": 2,
+      "prompt_tokens": 3215,
+      "completion_tokens": 1524,
+      "total_tokens": 4739,
+      "evidence_chars": 3580,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "87bb6ac3-fda7-42ce-8f1b-4702f6071d03",
+        "c04f8460-f4c5-4b88-96bf-5fed8e50bab1"
+      ],
+      "retrieved_chunk_ids": [
+        "87bb6ac3-fda7-42ce-8f1b-4702f6071d03",
+        "c04f8460-f4c5-4b88-96bf-5fed8e50bab1",
+        "6214cb91-29bb-497c-8b38-c155537d350d",
+        "97d19034-0c93-4bce-88f9-7b627d68c101",
+        "2216d795-039d-4197-a48e-dd44f97e89bc",
+        "171668c5-1eb8-4c32-9d85-03012d5c1d99",
+        "ff4526db-27a5-4c6e-a2be-694a3a481259",
+        "b30d36cd-17b4-402d-ad9d-d11cdbe7e471",
+        "4fd50fde-eb64-46c4-a94d-f2fc7e400bff"
+      ]
+    },
+    {
+      "id": "M09",
+      "type": "multi_hop",
+      "source_type": "mixed",
+      "answered": true,
+      "correct_behaviour": true,
+      "fact_recall": 0.0,
+      "evidence_retrieved": 1.0,
+      "evidence_cited": 0.0,
+      "citation_precision": 0.0,
+      "unresolved_anchors": 0,
+      "question": "Ai là người đại diện Bên A trong biên bản nghiệm thu, và người đó có mã nhân viên gì trong danh sách nhân sự?",
+      "answer": "Đỗ Minh Tuấn, mã nhân viên NV0315.",
+      "route": "multi_hop",
+      "sub_queries": [
+        "Ai là người đại diện Bên A trong biên bản nghiệm thu?",
+        "Mã nhân viên của người đại diện Bên A trong danh sách nhân sự là gì?",
+        "mã nhân viên của Ông Nguyễn Văn Nam trong danh sách nhân sự Công ty Cổ phần Công nghệ Alpha Việt Nam"
+      ],
+      "latency_ms": 73453.23,
+      "llm_calls": 3,
+      "prompt_tokens": 4606,
+      "completion_tokens": 7908,
+      "total_tokens": 12514,
+      "evidence_chars": 3216,
+      "compressed_evidence_chars": null,
+      "unsupported_numbers": null,
+      "cited_chunk_ids": [
+        "6826a756-7461-4d04-810e-ccecaddf8286",
+        "f96bd190-c2b3-49af-9d76-da83af68d065"
+      ],
+      "retrieved_chunk_ids": [
+        "4587245e-8c83-4f69-8a9f-523d4fb9996e",
+        "2216d795-039d-4197-a48e-dd44f97e89bc",
+        "6826a756-7461-4d04-810e-ccecaddf8286",
+        "9eb23953-37af-489c-b8f6-9f9eb6992670",
+        "f96bd190-c2b3-49af-9d76-da83af68d065",
+        "512a4b9d-a525-49ef-ae37-ff642313485d",
+        "1b0b19bf-86b9-449b-9b4a-3f034a507691",
+        "b617f30a-d2f1-44f7-adaf-19d762493438"
+      ]
+    }
+  ]
+}

@@ -95,6 +95,7 @@ class AgenticRAGService:
             "max_sub_queries": settings.RAG_MAX_SUB_QUERIES,
             "max_evidence_chunks": settings.RAG_MAX_EVIDENCE_CHUNKS,
             "numeric_guardrail": settings.RAG_ENABLE_NUMERIC_GUARDRAIL,
+            "self_contained_followup": settings.RAG_SELF_CONTAINED_FOLLOWUP,
             "unsupported_numbers": None,
             "route": "simple",
             "sub_queries": [],

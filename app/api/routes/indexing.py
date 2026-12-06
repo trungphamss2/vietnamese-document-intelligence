@@ -20,6 +20,7 @@ from app.core.exceptions import (
 from app.schemas.chunk import (
     ChunkingConfig,
     DeleteDocumentResponse,
+    DocumentListResponse,
     HybridSearchRequest,
     HybridSearchResponse,
     IndexResponse,
@@ -116,6 +117,7 @@ def index_document(
         chunk_size=settings.CHUNK_SIZE if chunk_size is None else chunk_size,
         chunk_overlap=settings.CHUNK_OVERLAP if chunk_overlap is None else chunk_overlap,
         min_chunk_size=settings.MIN_CHUNK_SIZE,
+        merge_tail_below=settings.CHUNK_MERGE_TAIL_BELOW,
     )
     chunker = IntelligentTextChunker(config=config)
     doc_id = document_id or IntelligentTextChunker.document_id_from_content(file.filename, content)
@@ -224,6 +226,19 @@ def search_hybrid(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=exc.message,
         )
+
+
+@router.get(
+    "/documents",
+    response_model=DocumentListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="List indexed documents",
+    description="Documents currently available to search and RAG, with their chunk counts.",
+)
+def list_documents(bm25_service: BM25Service = Depends(get_bm25_service)) -> DocumentListResponse:
+    """List indexed documents (read from the BM25 index, which mirrors Qdrant's chunks)."""
+    documents = bm25_service.list_documents()
+    return DocumentListResponse(total_documents=len(documents), documents=documents)
 
 
 @router.delete(
