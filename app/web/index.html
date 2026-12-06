@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VietDoc RAG – Hỏi đáp tài liệu tiếng Việt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>VietDoc RAG</h1>
+      <p>Hỏi đáp tài liệu tiếng Việt có trích dẫn nguồn</p>
+    </div>
+    <form id="key-form" class="key-form" autocomplete="off">
+      <label for="api-key">API key</label>
+      <input id="api-key" type="password" placeholder="Nhập API key" spellcheck="false">
+      <button type="submit">Lưu</button>
+      <span id="key-status" class="muted"></span>
+    </form>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="ask" role="tab" aria-selected="true">Hỏi đáp</button>
+    <button class="tab" data-tab="docs" role="tab" aria-selected="false">Tài liệu</button>
+  </nav>
+
+  <main>
+    <section id="tab-ask" class="panel">
+      <form id="ask-form">
+        <textarea id="question" rows="3" maxlength="2000"
+          placeholder="Ví dụ: Tổng giá trị hợp đồng dịch vụ CNTT là bao nhiêu?" required></textarea>
+        <div class="row">
+          <button id="ask-button" type="submit">Hỏi</button>
+          <span id="ask-progress" class="muted"></span>
+        </div>
+      </form>
+      <p class="hint">Mỗi câu hỏi mất khoảng 10–50 giây (câu cần đối chiếu nhiều tài liệu lâu hơn).
+        LLM đang dùng gói miễn phí nên số câu hỏi mỗi ngày có hạn.</p>
+
+      <div id="answer" class="card hidden">
+        <div id="answer-status" class="badge"></div>
+        <div id="answer-text" class="answer-text"></div>
+        <h3>Nguồn trích dẫn</h3>
+        <ol id="citations" class="citations"></ol>
+        <details>
+          <summary>Chi tiết xử lý</summary>
+          <dl id="answer-meta" class="meta"></dl>
+        </details>
+      </div>
+      <div id="ask-error" class="error hidden"></div>
+    </section>
+
+    <section id="tab-docs" class="panel hidden">
+      <div class="card">
+        <h3>Thêm tài liệu</h3>
+        <form id="upload-form">
+          <input id="upload-file" type="file" accept=".pdf,.docx,.xlsx" required>
+          <label class="inline"><input id="upload-ocr" type="checkbox" checked> OCR trang scan</label>
+          <button id="upload-button" type="submit">Tải lên và lập chỉ mục</button>
+        </form>
+        <p class="hint">PDF, DOCX, XLSX tối đa 20 MB. Trang scan cần OCR khoảng 1 phút mỗi trang; nếu trang báo
+          hết thời gian chờ, việc lập chỉ mục vẫn tiếp tục trên máy chủ — bấm "Tải lại" sau ít phút.</p>
+        <div id="upload-result" class="hidden"></div>
+      </div>
+
+      <div class="card">
+        <div class="row spread">
+          <h3>Tài liệu đã lập chỉ mục <span id="doc-count" class="muted"></span></h3>
+          <button id="refresh-docs" type="button" class="secondary">Tải lại</button>
+        </div>
+        <table class="docs">
+          <thead><tr><th>Tên file</th><th>Số đoạn</th><th></th></tr></thead>
+          <tbody id="doc-rows"></tbody>
+        </table>
+        <div id="docs-error" class="error hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="muted">
+    Tài liệu và câu hỏi được gửi tới máy chủ này và tới nhà cung cấp LLM. Không tải lên tài liệu mật.
+    · <a href="/docs">API docs</a>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

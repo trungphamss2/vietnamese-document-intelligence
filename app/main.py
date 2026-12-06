@@ -1,10 +1,12 @@
 """FastAPI application entrypoint for Vietnamese Document Intelligence Platform."""
 
 import logging
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import documents, indexing, rag
 from app.api.security import require_api_key
@@ -37,6 +39,18 @@ _protected = [Depends(require_api_key)]
 app.include_router(documents.router, dependencies=_protected)
 app.include_router(indexing.router, dependencies=_protected)
 app.include_router(rag.router, dependencies=_protected)
+
+# Web UI (M09): static page that calls the API above with the user's X-API-Key. The page holds no data,
+# so it is public; every request it makes goes through require_api_key.
+_WEB_UI_DIR = Path(__file__).resolve().parent / "web"
+app.mount("/ui", StaticFiles(directory=_WEB_UI_DIR, html=True), name="web-ui")
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    """Send browsers to the web UI."""
+    return RedirectResponse(url="/ui/")
+
 
 if not settings.API_KEY:
     logger.warning(
