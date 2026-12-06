@@ -1,80 +1,40 @@
 {
-  "evaluation_timestamp": "2026-12-03 19:10:57",
+  "evaluation_timestamp": "2026-12-06 20:54:16",
   "total_documents": 2,
   "total_pages": 2,
   "ocr_success_rate": 100.0,
-  "overall_cer_percent": 65.83,
-  "overall_wer_percent": 94.24,
-  "avg_latency_per_page_ms": 60392.5,
-  "total_processing_time_ms": 120785.01,
+  "overall_cer_percent": 17.47,
+  "overall_wer_percent": 57.79,
+  "avg_latency_per_page_ms": 277732.97,
+  "total_processing_time_ms": 555465.94,
   "detailed_results": [
     {
       "filename": "pdf_scan_01_hoa_don_vat.pdf",
       "description": "Hóa đơn giá trị gia tăng (VAT Invoice scan dạng bảng biểu)",
       "page_count": 1,
-      "latency_ms": 65092.78,
-      "latency_per_page_ms": 65092.78,
-      "cer_exact": 79.78,
-      "wer_exact": 107.97,
-      "cer_normalized_lower": 76.58,
-      "wer_normalized_lower": 107.57,
+      "latency_ms": 265633.83,
+      "latency_per_page_ms": 265633.83,
+      "cer_exact": 19.44,
+      "wer_exact": 64.94,
+      "cer_normalized_lower": 19.13,
+      "wer_normalized_lower": 64.94,
       "avg_confidence": 0.9813,
       "gt_char_count": 1281,
       "gt_word_count": 251,
-      "ocr_char_count": 1263,
-      "ocr_word_count": 280,
+      "ocr_char_count": 1265,
+      "ocr_word_count": 281,
       "status": "PASS",
       "segments": [
         {
           "segment_id": 1,
           "layout_type": "paragraph",
           "segment_type": "text",
-          "confidence": 0.9533,
-          "char_count": 92,
+          "confidence": 0.9651,
+          "char_count": 190,
           "has_table_data": false
         },
         {
           "segment_id": 2,
-          "layout_type": "table",
-          "segment_type": "table",
-          "confidence": 0.991,
-          "char_count": 647,
-          "has_table_data": true
-        },
-        {
-          "segment_id": 3,
-          "layout_type": "heading",
-          "segment_type": "text",
-          "confidence": 0.9427,
-          "char_count": 4,
-          "has_table_data": false
-        },
-        {
-          "segment_id": 4,
-          "layout_type": "paragraph",
-          "segment_type": "text",
-          "confidence": 1.0,
-          "char_count": 10,
-          "has_table_data": false
-        },
-        {
-          "segment_id": 5,
-          "layout_type": "table",
-          "segment_type": "table",
-          "confidence": 0.8434,
-          "char_count": 10,
-          "has_table_data": true
-        },
-        {
-          "segment_id": 6,
-          "layout_type": "paragraph",
-          "segment_type": "text",
-          "confidence": 0.9656,
-          "char_count": 139,
-          "has_table_data": false
-        },
-        {
-          "segment_id": 7,
           "layout_type": "heading",
           "segment_type": "text",
           "confidence": 0.9667,
@@ -82,11 +42,67 @@
           "has_table_data": false
         },
         {
+          "segment_id": 3,
+          "layout_type": "paragraph",
+          "segment_type": "text",
+          "confidence": 0.96,
+          "char_count": 278,
+          "has_table_data": false
+        },
+        {
+          "segment_id": 4,
+          "layout_type": "table",
+          "segment_type": "table",
+          "confidence": 0.994,
+          "char_count": 551,
+          "has_table_data": true
+        },
+        {
+          "segment_id": 5,
+          "layout_type": "paragraph",
+          "segment_type": "text",
+          "confidence": 0.9669,
+          "char_count": 60,
+          "has_table_data": false
+        },
+        {
+          "segment_id": 6,
+          "layout_type": "table",
+          "segment_type": "table",
+          "confidence": 0.9685,
+          "char_count": 81,
+          "has_table_data": true
+        },
+        {
+          "segment_id": 7,
+          "layout_type": "heading",
+          "segment_type": "text",
+          "confidence": 0.9427,
+          "char_count": 4,
+          "has_table_data": false
+        },
+        {
           "segment_id": 8,
           "layout_type": "paragraph",
           "segment_type": "text",
-          "confidence": 0.9618,
-          "char_count": 316,
+          "confidence": 1.0,
+          "char_count": 10,
+          "has_table_data": false
+        },
+        {
+          "segment_id": 9,
+          "layout_type": "table",
+          "segment_type": "table",
+          "confidence": 0.9087,
+          "char_count": 26,
+          "has_table_data": true
+        },
+        {
+          "segment_id": 10,
+          "layout_type": "paragraph",
+          "segment_type": "text",
+          "confidence": 0.9382,
+          "char_count": 18,
           "has_table_data": false
         }
       ]
@@ -95,17 +111,17 @@
       "filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf",
       "description": "Biên bản nghiệm thu và bàn giao sản phẩm (Scan hành chính)",
       "page_count": 1,
-      "latency_ms": 55692.23,
-      "latency_per_page_ms": 55692.23,
-      "cer_exact": 56.01,
-      "wer_exact": 85.42,
-      "cer_normalized_lower": 54.37,
-      "wer_normalized_lower": 84.4,
+      "latency_ms": 289832.11,
+      "latency_per_page_ms": 289832.11,
+      "cer_exact": 16.09,
+      "wer_exact": 53.2,
+      "cer_normalized_lower": 16.09,
+      "wer_normalized_lower": 53.2,
       "avg_confidence": 0.9794,
       "gt_char_count": 1821,
       "gt_word_count": 391,
-      "ocr_char_count": 1682,
-      "ocr_word_count": 402,
+      "ocr_char_count": 1698,
+      "ocr_word_count": 410,
       "status": "PASS",
       "segments": [
         {
@@ -120,16 +136,16 @@
           "segment_id": 2,
           "layout_type": "paragraph",
           "segment_type": "text",
-          "confidence": 0.9835,
-          "char_count": 513,
+          "confidence": 0.9827,
+          "char_count": 778,
           "has_table_data": false
         },
         {
           "segment_id": 3,
           "layout_type": "table",
           "segment_type": "table",
-          "confidence": 0.9962,
-          "char_count": 230,
+          "confidence": 0.9858,
+          "char_count": 400,
           "has_table_data": true
         },
         {
@@ -144,16 +160,16 @@
           "segment_id": 5,
           "layout_type": "paragraph",
           "segment_type": "text",
-          "confidence": 0.978,
-          "char_count": 52,
+          "confidence": 0.9838,
+          "char_count": 320,
           "has_table_data": false
         },
         {
           "segment_id": 6,
           "layout_type": "table",
           "segment_type": "table",
-          "confidence": 0.9698,
-          "char_count": 251,
+          "confidence": 0.9818,
+          "char_count": 84,
           "has_table_data": true
         },
         {
@@ -176,17 +192,9 @@
           "segment_id": 9,
           "layout_type": "table",
           "segment_type": "table",
-          "confidence": 0.9862,
-          "char_count": 13,
+          "confidence": 0.9469,
+          "char_count": 26,
           "has_table_data": true
-        },
-        {
-          "segment_id": 10,
-          "layout_type": "paragraph",
-          "segment_type": "text",
-          "confidence": 0.983,
-          "char_count": 532,
-          "has_table_data": false
         }
       ]
     }

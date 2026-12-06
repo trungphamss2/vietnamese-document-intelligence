@@ -180,6 +180,60 @@ def test_layout_processor_reading_order_two_column():
     assert c1_idx < c2_idx
 
 
+def _line(text: str, x0: float, y0: float, x1: float) -> OCRLine:
+    return OCRLine(text=text, confidence=0.98, bbox=[x0, y0, x1, y0 + 23])
+
+
+def test_reading_order_keeps_full_width_lines_in_place_on_a_page_with_a_table():
+    """A table with left and right cells makes the page look two-column; the full-width lines between
+    the short party lines must not be moved to the end of the page (scanned acceptance minutes)."""
+    lines = [
+        _line("BIÊN BẢN NGHIỆM THU", 293, 194, 943),
+        _line("BÊN GIAO (BÊN B): CÔNG TY TNHH GIẢI PHÁP DỮ LIỆU THÔNG MINH VIỆT", 102, 421, 813),
+        _line("- Đại diện: Bà Lê Thị Mai - Chức vụ: Giám đốc Điều hành", 101, 446, 607),
+        _line("- Cán bộ kỹ thuật: Ông Phạm Hoàng Long - Trưởng nhóm Kiến trúc sư AI", 101, 470, 750),
+        _line("BÊN NHẬN (BÊN A): CÔNG TY CỔ PHẦN CÔNG NGHỆ ALPHA VIỆT NAM", 101, 517, 778),
+        _line("- Đại diện: Ông Nguyễn Văn Nam - Chức vụ: Tổng Giám đốc", 101, 542, 639),
+        _line("- Cán bộ phụ trách: Ông Đỗ Minh Tuấn - Trưởng phòng Công nghệ thông tin", 101, 566, 774),
+        _line("Sau khi rà soát và kiểm tra thực tế, hai bên thống nhất các nội dung nghiệm thu sau:", 100, 613, 845),
+        _line("STT", 118, 717, 161),
+        _line("Hạng mục bàn giao", 334, 720, 509),
+        _line("Tiêu chuẩn kỹ thuật", 707, 719, 886),
+        _line("Kết quả nghiệm thu", 942, 719, 1120),
+        _line("1", 132, 770, 148),
+        _line("Module trích xuất PDF (PyMuPDF)", 182, 769, 460),
+        _line("Trích xuất từng trang, cờ OCR", 674, 770, 915),
+        _line("ĐẠT (100%)", 979, 769, 1082),
+        _line("2", 131, 816, 149),
+        _line("Module trích xuất DOCX (python-docx)", 182, 815, 492),
+        _line("ĐẠT (100%)", 979, 815, 1082),
+    ]
+    texts = [l.text for l in LayoutProcessor._sort_reading_order(lines)]
+
+    party_block = [l.text for l in lines[1:8]]
+    assert texts[1:8] == party_block  # top-to-bottom, nothing moved below the table
+    # Table rows stay together: a row's cells are adjacent, left to right
+    row_1 = texts.index("1")
+    assert texts[row_1:row_1 + 4] == ["1", "Module trích xuất PDF (PyMuPDF)", "Trích xuất từng trang, cờ OCR", "ĐẠT (100%)"]
+
+
+def test_reading_order_two_column_bands_separated_by_a_full_width_line():
+    """Each band of a two-column page is read left column then right column, band after band."""
+    lines = [
+        _line("BẢN TIN CÔNG NGHỆ THÁNG MƯỜI MỘT", 50, 20, 500),
+        _line("Cột trái A1: trí tuệ nhân tạo tạo sinh", 50, 80, 240),
+        _line("Cột trái A2: mô hình ngôn ngữ lớn", 50, 110, 240),
+        _line("Cột phải A1: hạ tầng điện toán đám mây", 280, 80, 480),
+        _line("Cột phải A2: lưu trữ dữ liệu phân tán", 280, 110, 480),
+        _line("Nghị định 13/2023 về bảo vệ dữ liệu cá nhân áp dụng cho cả hai mảng trên", 50, 150, 500),
+        _line("Cột trái B1: quy trình xử lý tại chỗ", 50, 190, 240),
+        _line("Cột phải B1: kiểm soát truy cập dữ liệu", 280, 190, 480),
+    ]
+    texts = [l.text for l in LayoutProcessor._sort_reading_order(lines)]
+
+    assert texts == [l.text for l in lines]
+
+
 def test_layout_processor_table_reconstruction():
     """Verify LayoutProcessor detects table rows/columns and reconstructs matrix."""
     lines = [

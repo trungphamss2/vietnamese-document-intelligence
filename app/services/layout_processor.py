@@ -177,20 +177,44 @@ class LayoutProcessor:
             (len(left_lines) + len(right_lines)) >= len(lines) * 0.6
         )
 
-        if is_two_column:
-            column_ids = {id(line) for line in left_lines} | {id(line) for line in right_lines}
-            # Full-width lines (crossing or centred on the gutter) are headers above / footers below the columns
-            spanning = [line for line in lines if id(line) not in column_ids]
-            columns_top = min(line.bbox[1] for line in left_lines + right_lines)
+        if not is_two_column:
+            return cls._sort_rows(lines)
 
-            header_sorted = sorted((l for l in spanning if l.bbox[1] < columns_top), key=lambda l: l.bbox[1])
-            footer_sorted = sorted((l for l in spanning if l.bbox[1] >= columns_top), key=lambda l: l.bbox[1])
-            left_sorted = sorted(left_lines, key=lambda l: (l.bbox[1], l.bbox[0]))
-            right_sorted = sorted(right_lines, key=lambda l: (l.bbox[1], l.bbox[0]))
-            return header_sorted + left_sorted + right_sorted + footer_sorted
+        # Full-width lines (crossing or centred on the gutter) stay where they are and cut the page into
+        # horizontal bands. A band is read left column then right column only when it really is two columns
+        # of prose; a band of table cells (left and right cells of the same rows) is read row by row.
+        # Treating the whole page as one pair of columns moved every full-width line between them (party
+        # headers of a contract, an invoice title) below the columns.
+        left_ids = {id(line) for line in left_lines}
+        right_ids = {id(line) for line in right_lines}
+        ordered: List[OCRLine] = []
+        band: List[OCRLine] = []
 
-        # Standard single-column: sort primarily by y with tolerance for same line
-        # Tolerance: half average line height
+        def flush_band() -> None:
+            band_left = [l for l in band if id(l) in left_ids]
+            band_right = [l for l in band if id(l) in right_ids]
+            table_cells = cls._detect_table_line_indices(band)
+            if band_left and band_right and len(table_cells) * 2 < len(band):
+                ordered.extend(sorted(band_left, key=lambda l: (l.bbox[1], l.bbox[0])))
+                ordered.extend(sorted(band_right, key=lambda l: (l.bbox[1], l.bbox[0])))
+            else:
+                ordered.extend(cls._sort_rows(band))
+            band.clear()
+
+        for line in sorted(lines, key=lambda l: (l.bbox[1], l.bbox[0])):
+            if id(line) in left_ids or id(line) in right_ids:
+                band.append(line)
+            else:
+                flush_band()
+                ordered.append(line)
+        flush_band()
+        return ordered
+
+    @classmethod
+    def _sort_rows(cls, lines: List[OCRLine]) -> List[OCRLine]:
+        """Single-column order: top to bottom, left to right within a line height tolerance."""
+        if not lines:
+            return []
         avg_height = sum(l.bbox[3] - l.bbox[1] for l in lines) / len(lines)
         tolerance = max(avg_height * 0.6, 8.0)
 

@@ -1,75 +1,16 @@
 {
   "summary": {
     "total_queries": 16,
-    "top1_accuracy": 68.75,
-    "top3_accuracy": 93.75,
-    "avg_top1_score": 0.6172,
-    "avg_search_latency_ms": 42.63,
+    "top1_accuracy": 62.5,
+    "top3_accuracy": 87.5,
+    "avg_top1_score": 0.615,
+    "avg_search_latency_ms": 91.03,
     "embedding_model": "BAAI/bge-m3",
     "vector_dimension": 1024,
     "qdrant_collection": "vietnamese_documents"
   },
   "indexing_summary": {
-    "docx_01_quy_che_noi_bo_doanh_nghiep.docx": {
-      "document_id": "doc_docx_01_quy_che_noi_bo_doanh_nghiep",
-      "segments": 12,
-      "chunks": 13,
-      "indexing_time_ms": 519.98
-    },
-    "docx_02_de_xuat_du_an_rag.docx": {
-      "document_id": "doc_docx_02_de_xuat_du_an_rag",
-      "segments": 12,
-      "chunks": 15,
-      "indexing_time_ms": 278.73
-    },
-    "pdf_complex_01_bang_gia_dich_vu_cloud.pdf": {
-      "document_id": "doc_pdf_complex_01_bang_gia_dich_vu_cloud",
-      "segments": 2,
-      "chunks": 7,
-      "indexing_time_ms": 207.86
-    },
-    "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf": {
-      "document_id": "doc_pdf_complex_02_ban_tin_cong_nghe_hai_cot",
-      "segments": 2,
-      "chunks": 12,
-      "indexing_time_ms": 295.7
-    },
-    "pdf_scan_01_hoa_don_vat.pdf": {
-      "document_id": "doc_pdf_scan_01_hoa_don_vat",
-      "segments": 8,
-      "chunks": 9,
-      "indexing_time_ms": 58209.0
-    },
-    "pdf_scan_02_bien_ban_nghiem_thu.pdf": {
-      "document_id": "doc_pdf_scan_02_bien_ban_nghiem_thu",
-      "segments": 10,
-      "chunks": 12,
-      "indexing_time_ms": 59386.85
-    },
-    "pdf_text_01_hop_dong_dich_vu_cntt.pdf": {
-      "document_id": "doc_pdf_text_01_hop_dong_dich_vu_cntt",
-      "segments": 3,
-      "chunks": 10,
-      "indexing_time_ms": 434.24
-    },
-    "pdf_text_02_bao_cao_tai_chinh_quy.pdf": {
-      "document_id": "doc_pdf_text_02_bao_cao_tai_chinh_quy",
-      "segments": 3,
-      "chunks": 10,
-      "indexing_time_ms": 346.51
-    },
-    "xlsx_01_ke_hoach_ngan_sach_2026.xlsx": {
-      "document_id": "doc_xlsx_01_ke_hoach_ngan_sach_2026",
-      "segments": 3,
-      "chunks": 7,
-      "indexing_time_ms": 251.95
-    },
-    "xlsx_02_quan_ly_nhan_su_va_du_an.xlsx": {
-      "document_id": "doc_xlsx_02_quan_ly_nhan_su_va_du_an",
-      "segments": 3,
-      "chunks": 6,
-      "indexing_time_ms": 210.16
-    }
+    "status": "pre_indexed_101_points"
   },
   "query_evaluations": [
     {
@@ -80,7 +21,7 @@
       "top1_match": true,
       "top3_match": true,
       "top1_score": 0.6289,
-      "search_time_ms": 57.34,
+      "search_time_ms": 462.19,
       "hits": [
         {
           "rank": 1,
@@ -119,7 +60,7 @@
       "top1_match": true,
       "top3_match": true,
       "top1_score": 0.6456,
-      "search_time_ms": 44.72,
+      "search_time_ms": 88.53,
       "hits": [
         {
           "rank": 1,
@@ -132,7 +73,7 @@
         },
         {
           "rank": 2,
-          "score": 0.5415,
+          "score": 0.5416,
           "filename": "pdf_scan_01_hoa_don_vat.pdf",
           "page": 1,
           "content_type": "heading",
@@ -158,7 +99,7 @@
       "top1_match": true,
       "top3_match": true,
       "top1_score": 0.6189,
-      "search_time_ms": 47.35,
+      "search_time_ms": 66.45,
       "hits": [
         {
           "rank": 1,
@@ -197,7 +138,7 @@
       "top1_match": false,
       "top3_match": true,
       "top1_score": 0.5669,
-      "search_time_ms": 58.15,
+      "search_time_ms": 59.44,
       "hits": [
         {
           "rank": 1,
@@ -235,12 +176,12 @@
       "expected_domain": "hoa_don_vat",
       "top1_match": true,
       "top3_match": true,
-      "top1_score": 0.598,
-      "search_time_ms": 39.61,
+      "top1_score": 0.5942,
+      "search_time_ms": 49.94,
       "hits": [
         {
           "rank": 1,
-          "score": 0.598,
+          "score": 0.5942,
           "filename": "pdf_scan_01_hoa_don_vat.pdf",
           "page": 1,
           "content_type": "table",
@@ -249,7 +190,7 @@
         },
         {
           "rank": 2,
-          "score": 0.5549,
+          "score": 0.555,
           "filename": "pdf_scan_01_hoa_don_vat.pdf",
           "page": 1,
           "content_type": "heading",
@@ -274,12 +215,12 @@
       "expected_domain": "hoa_don_vat",
       "top1_match": true,
       "top3_match": true,
-      "top1_score": 0.6451,
-      "search_time_ms": 49.87,
+      "top1_score": 0.6223,
+      "search_time_ms": 53.5,
       "hits": [
         {
           "rank": 1,
-          "score": 0.6451,
+          "score": 0.6223,
           "filename": "pdf_scan_01_hoa_don_vat.pdf",
           "page": 1,
           "content_type": "table",
@@ -314,7 +255,7 @@
       "top1_match": false,
       "top3_match": false,
       "top1_score": 0.6309,
-      "search_time_ms": 39.24,
+      "search_time_ms": 46.62,
       "hits": [
         {
           "rank": 1,
@@ -350,22 +291,13 @@
       "query": "Đánh giá tiêu chí kỹ thuật bàn giao hệ thống và chữ ký đại diện hai bên",
       "category": "Operations/Criteria",
       "expected_domain": "bien_ban_nghiem_thu",
-      "top1_match": true,
-      "top3_match": true,
-      "top1_score": 0.5626,
-      "search_time_ms": 45.62,
+      "top1_match": false,
+      "top3_match": false,
+      "top1_score": 0.5544,
+      "search_time_ms": 58.09,
       "hits": [
         {
           "rank": 1,
-          "score": 0.5626,
-          "filename": "pdf_scan_02_bien_ban_nghiem_thu.pdf",
-          "page": 1,
-          "content_type": "paragraph",
-          "text_snippet": "- Cán b k thut: Ông Phm Hoàng Long - Trưng nhóm Kin trúc sư Al\nBÊN NHN (BÊN A): CÔNG TY CÔ PHÀN CÔNG NGHĘ ALPHA VIĘT NAM...",
-          "is_expected_match": true
-        },
-        {
-          "rank": 2,
           "score": 0.5544,
           "filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
           "page": 3,
@@ -374,12 +306,21 @@
           "is_expected_match": false
         },
         {
-          "rank": 3,
+          "rank": 2,
           "score": 0.5479,
           "filename": "pdf_complex_02_ban_tin_cong_nghe_hai_cot.pdf",
           "page": 2,
           "content_type": "paragraph",
           "text_snippet": "Dự án cam kết mang lại giải pháp công nghệ làm chủ hoàn\ntoàn, đóng góp tích cực vào hệ sinh thái AI quốc gia.",
+          "is_expected_match": false
+        },
+        {
+          "rank": 3,
+          "score": 0.5467,
+          "filename": "pdf_text_01_hop_dong_dich_vu_cntt.pdf",
+          "page": 2,
+          "content_type": "paragraph",
+          "text_snippet": "ĐIỀU 4: QUYỀN VÀ NGHĨA VỤ CỦA BÊN A\n4.1 Cung cấp đầy đủ tập dữ liệu demo đại diện (gồm PDF, DOCX, XLSX và tài liệu scan)...",
           "is_expected_match": false
         }
       ]
@@ -392,7 +333,7 @@
       "top1_match": true,
       "top3_match": true,
       "top1_score": 0.6048,
-      "search_time_ms": 29.73,
+      "search_time_ms": 71.33,
       "hits": [
         {
           "rank": 1,
@@ -431,7 +372,7 @@
       "top1_match": true,
       "top3_match": true,
       "top1_score": 0.6469,
-      "search_time_ms": 39.59,
+      "search_time_ms": 68.42,
       "hits": [
         {
           "rank": 1,
@@ -470,7 +411,7 @@
       "top1_match": true,
       "top3_match": true,
       "top1_score": 0.7924,
-      "search_time_ms": 50.34,
+      "search_time_ms": 80.71,
       "hits": [
         {
           "rank": 1,
@@ -509,7 +450,7 @@
       "top1_match": false,
       "top3_match": true,
       "top1_score": 0.5905,
-      "search_time_ms": 37.57,
+      "search_time_ms": 81.33,
       "hits": [
         {
           "rank": 1,
@@ -548,7 +489,7 @@
       "top1_match": false,
       "top3_match": true,
       "top1_score": 0.5805,
-      "search_time_ms": 23.94,
+      "search_time_ms": 73.7,
       "hits": [
         {
           "rank": 1,
@@ -587,7 +528,7 @@
       "top1_match": true,
       "top3_match": true,
       "top1_score": 0.5719,
-      "search_time_ms": 32.46,
+      "search_time_ms": 79.22,
       "hits": [
         {
           "rank": 1,
@@ -626,7 +567,7 @@
       "top1_match": true,
       "top3_match": true,
       "top1_score": 0.6237,
-      "search_time_ms": 38.88,
+      "search_time_ms": 69.27,
       "hits": [
         {
           "rank": 1,
@@ -665,7 +606,7 @@
       "top1_match": false,
       "top3_match": true,
       "top1_score": 0.5672,
-      "search_time_ms": 47.74,
+      "search_time_ms": 47.81,
       "hits": [
         {
           "rank": 1,
