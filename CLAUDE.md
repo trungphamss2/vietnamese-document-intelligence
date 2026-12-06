@@ -7,7 +7,7 @@ trong `.claude/rules/` (tự nạp khi làm việc với file tương ứng); qu
 
 Pipeline đọc tài liệu tiếng Việt (PDF/DOCX/XLSX, cả bản scan) → chunk → BGE-M3 + Qdrant + BM25 → hybrid
 search + reranker → Agentic RAG (LangGraph) trả lời có trích dẫn. M01–M05 hoàn thành; M06 (nén ngữ cảnh,
-guardrails, đánh giá) đang làm. Trạng thái và số liệu benchmark: `README.md` mục 1 và 12.
+guardrails, đánh giá) đang làm. Tóm tắt và bảng kết quả: `README.md`; chi tiết trong `docs/` (bảng thư mục bên dưới).
 
 | Thư mục | Nội dung |
 | --- | --- |
@@ -17,6 +17,8 @@ guardrails, đánh giá) đang làm. Trạng thái và số liệu benchmark: `R
 | `app/core/` | `config.py` (mọi setting), `exceptions.py` (exception miền) |
 | `scripts/` | benchmark, đánh giá, index dữ liệu demo |
 | `data/raw/` | 10 tài liệu demo tổng hợp; `data/ground_truth/` ground truth OCR + bộ 47 câu hỏi RAG |
+| `app/web/` | Giao diện web tĩnh phục vụ tại `/ui` (M09) |
+| `docs/` | `SETUP` (cài đặt, Docker, chạy, Cloudflare Tunnel), `CONFIGURATION` (.env), `API`, `BENCHMARKS` (OCR, M03, M04), `RAG_EVALUATION` (M06), `DEVELOPMENT` (cấu trúc, test), `ROADMAP` |
 
 ## Lệnh thường dùng (Windows, Git Bash)
 
@@ -25,7 +27,7 @@ guardrails, đánh giá) đang làm. Trạng thái và số liệu benchmark: `R
 .venv/Scripts/python.exe -m pytest tests/test_x.py -q      # một module
 .venv/Scripts/python.exe -m pyflakes app scripts tests     # lint
 .venv/Scripts/uvicorn.exe app.main:app --reload             # chạy API, docs tại /docs
-curl -s localhost:6333/collections                         # Qdrant có chạy không (Docker, xem README mục 8)
+curl -s localhost:6333/collections                         # Qdrant có chạy không (Docker, xem docs/SETUP.md)
 .venv/Scripts/python.exe scripts/index_demo_dataset.py      # index lại 10 tài liệu demo (Qdrant + BM25)
 ```
 
@@ -34,7 +36,7 @@ Luôn dùng Python trong `.venv` (Python 3.13). Python hệ thống không có c
 ## Quy tắc bắt buộc
 
 1. **Bằng chứng trước khi khẳng định.** Chỉ nói "đã sửa", "test pass", "benchmark đạt X" sau khi đã chạy lệnh
-   và đọc kết quả trong phiên này. Số liệu trong README phải đến từ một lần chạy thật, ghi rõ ngày.
+   và đọc kết quả trong phiên này. Số liệu trong README và `docs/` phải đến từ một lần chạy thật, ghi rõ ngày.
 2. **Sửa lỗi = test hồi quy trước.** Viết test tái hiện lỗi, thấy nó fail, rồi mới sửa. Chạy lại toàn bộ test
    trước khi báo xong.
 3. **Không dùng LLM thật trong test.** `tests/conftest.py` xóa `LLM_API_KEY`; dùng client giả
@@ -44,7 +46,9 @@ Luôn dùng Python trong `.venv` (Python 3.13). Python hệ thống không có c
 5. **Giữ tương thích API.** Trường mới trong response phải có giá trị mặc định (thường là `None`); không đổi
    tên hay xóa trường đang có. Tính năng mới có cờ bật/tắt trong `app/core/config.py`.
 6. **Không commit, push, hay sửa `.env`** trừ khi người dùng yêu cầu. Không đưa key/bí mật vào code, log, test.
-7. **Cập nhật README** khi đổi hành vi API, setting, lệnh chạy hoặc số liệu benchmark.
+7. **Cập nhật tài liệu** khi đổi hành vi API, setting, lệnh chạy hoặc số liệu benchmark: chi tiết vào file
+   tương ứng trong `docs/`; README chỉ giữ tóm tắt (bảng Results, Project Status) nên chỉ sửa khi số tiêu biểu
+   hay trạng thái milestone đổi.
 
 ## Cạm bẫy đã gặp
 
@@ -52,7 +56,9 @@ Luôn dùng Python trong `.venv` (Python 3.13). Python hệ thống không có c
   **cùng một lần chunk**, nếu không hybrid search ghép sai. Kiểm tra: `scripts/evaluate_rag.py` từ chối chạy
   khi hai index lệch.
 - `document_id` mặc định là hash nội dung file (`document_id_from_content`); file sửa nội dung = tài liệu mới.
-- OCR chạy CPU ~60 s/trang. Thứ tự đọc trên hóa đơn scan còn sai (CER ~66%) — điểm yếu đã biết, xem README.
+- OCR chạy CPU ~60 s/trang. Thứ tự đọc: bảng có ô trái/phải từng làm trang bị nhận nhầm là 2 cột và đẩy các
+  dòng rộng xuống cuối (CER 66% → 17% sau khi sửa ngày 2026-12-06). Đổi `layout_processor.py` thì đo lại bằng
+  `scripts/evaluate_ocr.py` và index lại.
 - Git Bash: heredoc có thể làm hỏng `\n`, `\b` trong regex Python — sửa code bằng công cụ Edit, không qua heredoc.
 - Repo dùng CRLF (`core.autocrlf=true`); cảnh báo "LF will be replaced by CRLF" là bình thường.
 - LLM hiện dùng OpenRouter free (50 request/ngày). Script đánh giá có `--resume`; hết quota thì dừng, không thử lại.

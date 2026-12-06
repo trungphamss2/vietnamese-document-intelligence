@@ -8,7 +8,7 @@ paths:
 # Quy tắc cho benchmark, đánh giá và dữ liệu
 
 - **Số liệu chỉ từ lần chạy thật.** Không ước lượng, không ngoại suy, không giữ số cũ khi code đã thay đổi.
-  Ghi ngày chạy vào README. Nếu chưa chạy lại được, ghi rõ "chưa đo lại" thay vì để số cũ như số hiện tại.
+  Ghi ngày chạy vào `docs/BENCHMARKS.md` / `docs/RAG_EVALUATION.md` (và bảng Results của README nếu là số tiêu biểu). Nếu chưa chạy lại được, ghi rõ "chưa đo lại" thay vì để số cũ như số hiện tại.
 - **Trước khi ghi đè báo cáo trong `data/`, sao lưu bản cũ** (vào thư mục tạm) để so sánh trước/sau.
 - **Ground truth định vị bằng đoạn văn bản (anchor), không bằng số thứ tự chunk.** Số thứ tự đổi mỗi khi
   chunker thay đổi. Anchor phải khớp đúng chunk mong muốn trong file được chỉ định

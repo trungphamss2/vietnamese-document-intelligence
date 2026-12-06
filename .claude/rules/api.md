@@ -23,6 +23,6 @@ paths:
 - **Giá trị mặc định của request lấy từ `settings`**: khai báo trường là `Optional[...] = None` rồi điền từ
   `settings` trong service, để thay đổi `.env` có tác dụng.
 - **Schema response chỉ được thêm trường có mặc định**; không đổi tên/xóa trường. Cập nhật ví dụ JSON trong
-  README mục 10 khi response thay đổi.
+  `docs/API.md` khi response thay đổi.
 - Mỗi thay đổi route cần test qua `fastapi.testclient.TestClient`, dùng `app.dependency_overrides` để thay
   service thật bằng mock.

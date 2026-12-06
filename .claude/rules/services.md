@@ -20,7 +20,7 @@ paths:
 - **Không làm mất dữ liệu âm thầm**: chunker không được bỏ đoạn ngắn (gộp vào đoạn bên cạnh); file index hỏng
   được đổi tên `.corrupt` chứ không ghi đè.
 - **Mọi hằng số cấu hình nằm trong `app/core/config.py`** (`Settings`, đọc từ `.env`). Setting mới phải được
-  dùng thật trong code, thêm vào `.env.example` và bảng cấu hình README mục 7. Xóa setting không còn dùng.
+  dùng thật trong code, thêm vào `.env.example` và bảng cấu hình `docs/CONFIGURATION.md`. Xóa setting không còn dùng.
 - **Đường dẫn mặc định tương đối theo thư mục dự án** (`_PROJECT_ROOT`), không ghi đường dẫn tuyệt đối của
   một máy cụ thể.
 - **Model Hugging Face tìm snapshot cục bộ qua `find_local_snapshot()`** (`app/core/hf_cache.py`) để chạy

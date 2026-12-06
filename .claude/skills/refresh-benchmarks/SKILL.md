@@ -1,11 +1,11 @@
 ---
 name: refresh-benchmarks
-description: Use when the OCR, layout, parser, chunker, embedding or retrieval code in this repo has changed and the benchmark numbers in README (OCR CER/WER, M03 semantic search, M04 hybrid retrieval) may be stale, or when asked to re-run or verify those benchmarks.
+description: Use when the OCR, layout, parser, chunker, embedding or retrieval code in this repo has changed and the benchmark numbers in docs/BENCHMARKS.md and the README Results table (OCR CER/WER, M03 semantic search, M04 hybrid retrieval) may be stale, or when asked to re-run or verify those benchmarks.
 ---
 
-# Chạy lại benchmark M02–M04 và cập nhật README
+# Chạy lại benchmark M02–M04 và cập nhật tài liệu
 
-Các script ghi đè báo cáo trong `data/`; README phải khớp với báo cáo mới. Không cần LLM.
+Các script ghi đè báo cáo trong `data/`; `docs/BENCHMARKS.md` (và bảng Results của README) phải khớp với báo cáo mới. Không cần LLM.
 Cần Qdrant chạy và GPU rảnh (đừng chạy song song với test hay script khác dùng GPU).
 
 ## Quy trình
@@ -36,7 +36,7 @@ Cần Qdrant chạy và GPU rảnh (đừng chạy song song với test hay scri
 4. **Kiểm tra ground truth còn đúng**: script M04 in `[WARNING] ... anchor ... matches no chunk` nếu anchor
    không còn khớp. Sửa anchor theo nội dung chunk mới (mỗi anchor phải khớp đúng một chunk của tài liệu đó).
 
-5. **Cập nhật README mục 12** (và Known Limitations nếu có): thay số liệu, ghi ngày chạy, ghi rõ phần nào
+5. **Cập nhật `docs/BENCHMARKS.md`**, bảng Results và Known Limitations trong README nếu số tiêu biểu đổi: thay số liệu, ghi ngày chạy, ghi rõ phần nào
    **không** chạy lại. Giải thích thay đổi lớn bằng nguyên nhân đã kiểm chứng ở bước 3.
 
 ## Sai lầm thường gặp

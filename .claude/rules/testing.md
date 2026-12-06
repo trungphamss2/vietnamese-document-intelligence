@@ -21,5 +21,5 @@ paths:
   tránh assert số lần gọi hàm nội bộ trừ khi đó chính là hành vi cần bảo đảm (ví dụ "không gọi LLM khi
   không có bằng chứng").
 - Test phụ thuộc thư viện tùy chọn (ragas) dùng `pytest.importorskip("ragas")`.
-- Đặt test mới vào module theo chức năng (xem danh sách trong README mục 13) và cập nhật danh sách đó cùng
+- Đặt test mới vào module theo chức năng (xem danh sách trong `docs/DEVELOPMENT.md`, mục Testing) và cập nhật danh sách đó cùng
   số test tổng khi thêm module mới.
