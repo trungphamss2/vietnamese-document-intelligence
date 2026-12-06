@@ -1,5 +1,7 @@
 """Web UI served by FastAPI and the document listing it relies on (M09)."""
 
+import re
+
 from fastapi.testclient import TestClient
 
 from app.api.routes.indexing import get_bm25_service
@@ -81,3 +83,24 @@ def test_web_ui_page_is_public_but_holds_no_data(monkeypatch):
     assert res.headers["content-type"].startswith("text/html")
     assert "X-API-Key" in client.get("/ui/app.js").text
     assert "secret-key" not in res.text
+
+
+def test_web_ui_files_are_revalidated_by_the_browser():
+    """Without Cache-Control the browser picked its own lifetime from Last-Modified and kept an old
+    style.css next to a new index.html after the UI changed (2026-12-06): the page rendered unstyled."""
+    for path in ("/ui/", "/ui/index.html", "/ui/style.css", "/ui/app.js"):
+        res = client.get(path)
+
+        assert res.status_code == 200, path
+        assert res.headers.get("cache-control") == "no-cache", path
+
+
+def test_web_ui_page_only_references_files_that_exist():
+    html = client.get("/ui/").text
+    refs = re.findall(r'<(?:link|script)\b[^>]*\b(?:href|src)="([^"]+)"', html)
+
+    assert any(r.startswith("style.css") for r in refs) and any(r.startswith("app.js") for r in refs)
+    for ref in refs:
+        if ref.startswith(("data:", "http:", "https:", "/")):
+            continue
+        assert client.get(f"/ui/{ref}").status_code == 200, ref

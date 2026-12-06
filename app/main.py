@@ -6,10 +6,10 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import documents, indexing, jobs, rag
 from app.api.security import require_api_key
+from app.api.static_files import NoCacheStaticFiles
 from app.core.config import settings
 from app.core.exceptions import DocumentParserException
 from app.schemas.document import HealthResponse
@@ -44,7 +44,8 @@ app.include_router(rag.router, dependencies=_protected)
 # Web UI (M09): static page that calls the API above with the user's X-API-Key. The page holds no data,
 # so it is public; every request it makes goes through require_api_key.
 _WEB_UI_DIR = Path(__file__).resolve().parent / "web"
-app.mount("/ui", StaticFiles(directory=_WEB_UI_DIR, html=True), name="web-ui")
+# no-cache: browsers revalidate the files on each load, so a UI change never mixes new HTML with old CSS.
+app.mount("/ui", NoCacheStaticFiles(directory=_WEB_UI_DIR, html=True), name="web-ui")
 
 
 @app.get("/", include_in_schema=False)

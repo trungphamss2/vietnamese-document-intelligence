@@ -101,12 +101,12 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
 ### Web UI
 
-Open <http://127.0.0.1:8000/> (redirects to `/ui/`). The page has two tabs:
+Open <http://127.0.0.1:8000/> (redirects to `/ui/`). A sidebar switches between two pages and shows the server and connection status:
 
-- **Hỏi đáp**: ask a question, read the answer with its citations (file, page, excerpt), and expand the processing details (route, sub-queries, LLM calls, tokens, time).
-- **Tài liệu**: upload and index a PDF/DOCX/XLSX, list the indexed documents with their chunk counts (`GET /documents`), and delete one.
+- **Hỏi đáp** (`/ui/`): chat-style questions with example questions for the demo documents. Each answer shows its status (answered or insufficient evidence), its sources (file, page, relevance score, excerpt), a copy button and the processing details (route, sub-queries, LLM calls, tokens, time). Questions are answered independently: the server keeps no conversation history.
+- **Tài liệu** (`/ui/#tai-lieu`): document and chunk counts, drag-and-drop upload with an OCR switch and live progress of the background job (upload, read and OCR, chunk, embed, store), and the list of indexed documents (`GET /documents`) with search and delete (asks for confirmation).
 
-The page is static (`app/web/`) and holds no data. When `API_KEY` is set, type the key into the field at the top: it is kept in the browser tab's `sessionStorage` and sent as `X-API-Key` with every request, so closing the tab forgets it.
+The page is static (`app/web/`: HTML, CSS and JavaScript, no build step, no external assets) and holds no data. Its files are served with `Cache-Control: no-cache`, so the browser checks for a newer version on each load (an unchanged file costs a `304 Not Modified`) and a normal reload shows a UI change; the server needs no restart for one. Light and dark themes follow the system setting and can be switched in the sidebar; on narrow screens the sidebar becomes a menu. When `API_KEY` is set, a dialog asks for the key when the server first answers 401. The key is checked against the server before it is kept (a rejected key is reported in the dialog and not stored); it is kept in the browser tab's `sessionStorage` and sent as `X-API-Key` with every request, so closing the tab forgets it. The key to type is the `API_KEY` the running server was started with: an `API_KEY` environment variable set when starting uvicorn takes precedence over the one in `.env`.
 
 ### Public Access via Cloudflare Tunnel (free, this machine must stay on)
 

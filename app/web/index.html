@@ -3,86 +3,275 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>VietDoc RAG – Hỏi đáp tài liệu tiếng Việt</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M16 6l2.6 7.4L26 16l-7.4 2.6L16 26l-2.6-7.4L6 16l7.4-2.6z' fill='white'/%3E%3C/svg%3E">
+  <script>
+    // Apply the saved or system theme before the page paints (avoids a light flash in dark mode)
+    (function () {
+      var saved = localStorage.getItem("vietdoc-theme");
+      var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
+  <!-- ?v= changes the URL so browsers drop copies cached before the server sent Cache-Control: no-cache -->
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <h1>VietDoc RAG</h1>
-      <p>Hỏi đáp tài liệu tiếng Việt có trích dẫn nguồn</p>
-    </div>
-    <form id="key-form" class="key-form" autocomplete="off">
-      <label for="api-key">API key</label>
-      <input id="api-key" type="password" placeholder="Nhập API key" spellcheck="false">
-      <button type="submit">Lưu</button>
-      <span id="key-status" class="muted"></span>
-    </form>
-  </header>
+  <!-- Icon sprite (drawn for this page) -->
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-5 4v-4.2A1.5 1.5 0 0 1 4 14.5z"/></symbol>
+    <symbol id="i-files" viewBox="0 0 24 24"><path d="M9 3h6l4 4v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 3v4h4"/><path d="M5 7v13a1 1 0 0 0 1 1h9"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 7l2.5 2.5"/><path d="M14 9l1.5 1.5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12"/><path d="M9 7V4h6v3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M4 4v5h5"/></symbol>
+  </svg>
 
-  <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="ask" role="tab" aria-selected="true">Hỏi đáp</button>
-    <button class="tab" data-tab="docs" role="tab" aria-selected="false">Tài liệu</button>
-  </nav>
-
-  <main>
-    <section id="tab-ask" class="panel">
-      <form id="ask-form">
-        <textarea id="question" rows="3" maxlength="2000"
-          placeholder="Ví dụ: Tổng giá trị hợp đồng dịch vụ CNTT là bao nhiêu?" required></textarea>
-        <div class="row">
-          <button id="ask-button" type="submit">Hỏi</button>
-          <span id="ask-progress" class="muted"></span>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Điều hướng">
+      <div class="brand">
+        <div class="brand-logo"><svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-spark"/></svg></div>
+        <div class="brand-text">
+          <strong>VietDoc RAG</strong>
+          <span>Hỏi đáp tài liệu tiếng Việt</span>
         </div>
-      </form>
-      <p class="hint">Mỗi câu hỏi mất khoảng 10–50 giây (câu cần đối chiếu nhiều tài liệu lâu hơn).
-        LLM đang dùng gói miễn phí nên số câu hỏi mỗi ngày có hạn.</p>
-
-      <div id="answer" class="card hidden">
-        <div id="answer-status" class="badge"></div>
-        <div id="answer-text" class="answer-text"></div>
-        <h3>Nguồn trích dẫn</h3>
-        <ol id="citations" class="citations"></ol>
-        <details>
-          <summary>Chi tiết xử lý</summary>
-          <dl id="answer-meta" class="meta"></dl>
-        </details>
       </div>
-      <div id="ask-error" class="error hidden"></div>
-    </section>
 
-    <section id="tab-docs" class="panel hidden">
-      <div class="card">
-        <h3>Thêm tài liệu</h3>
-        <form id="upload-form">
-          <input id="upload-file" type="file" accept=".pdf,.docx,.xlsx" required>
-          <label class="inline"><input id="upload-ocr" type="checkbox" checked> OCR trang scan</label>
-          <button id="upload-button" type="submit">Tải lên và lập chỉ mục</button>
+      <button id="new-chat" class="btn btn-outline btn-block" type="button">
+        <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-plus"/></svg>Câu hỏi mới
+      </button>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="ask" type="button" aria-current="page">
+          <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-chat"/></svg><span>Hỏi đáp</span>
+        </button>
+        <button class="nav-item" data-view="docs" type="button">
+          <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-files"/></svg><span>Tài liệu</span>
+          <span id="nav-doc-count" class="nav-count hidden"></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section">
+        <p class="section-label">Trạng thái</p>
+        <div class="status-line"><span id="server-dot" class="dot"></span><span id="server-status">Đang kiểm tra máy chủ…</span></div>
+        <div class="status-line"><span id="key-dot" class="dot"></span><span id="key-status">Chưa kết nối</span></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="open-key" class="btn btn-ghost btn-block btn-left" type="button">
+          <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-key"/></svg>API key
+        </button>
+        <a class="btn btn-ghost btn-block btn-left" href="/docs" target="_blank" rel="noopener">
+          <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-book"/></svg>Tài liệu API
+        </a>
+        <button id="theme-toggle" class="btn btn-ghost btn-block btn-left" type="button">
+          <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use id="theme-icon" href="#i-moon"/></svg><span id="theme-label">Giao diện tối</span>
+        </button>
+      </div>
+    </aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main">
+      <header class="mobile-bar">
+        <button id="menu-button" class="icon-btn" type="button" aria-label="Mở menu">
+          <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-menu"/></svg>
+        </button>
+        <strong>VietDoc RAG</strong>
+      </header>
+
+      <!-- Ask -->
+      <section id="view-ask" class="view view-ask" aria-label="Hỏi đáp">
+        <div id="thread" class="thread">
+          <div id="ask-empty" class="empty-state">
+            <div class="hero-icon"><svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-spark"/></svg></div>
+            <h1>Hỏi gì về tài liệu của bạn?</h1>
+            <p>Câu trả lời chỉ dựa trên các tài liệu đã lập chỉ mục và luôn kèm nguồn: tên file, trang, đoạn trích.
+              Không đủ bằng chứng thì hệ thống nói rõ thay vì đoán.</p>
+            <p class="suggestions-label">Ví dụ với bộ tài liệu mẫu</p>
+            <div id="suggestions" class="suggestions"></div>
+          </div>
+          <div id="messages" class="messages" aria-live="polite"></div>
+        </div>
+
+        <form id="ask-form" class="composer">
+          <div class="composer-box">
+            <label for="question" class="sr-only">Câu hỏi</label>
+            <textarea id="question" rows="1" maxlength="2000" required
+              placeholder="Đặt câu hỏi về tài liệu…"></textarea>
+            <button id="ask-button" class="send-btn" type="submit" aria-label="Gửi câu hỏi" disabled>
+              <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-send"/></svg>
+            </button>
+          </div>
+          <p class="composer-hint">
+            Mỗi câu hỏi được trả lời độc lập (10–50 giây). Câu hỏi và đoạn tài liệu liên quan được gửi tới nhà cung cấp LLM.
+          </p>
         </form>
-        <p class="hint">PDF, DOCX, XLSX tối đa 20 MB. Trang scan cần OCR khoảng 1 phút mỗi trang; nếu trang báo
-          hết thời gian chờ, việc lập chỉ mục vẫn tiếp tục trên máy chủ — bấm "Tải lại" sau ít phút.</p>
-        <div id="upload-result" class="hidden"></div>
-      </div>
+      </section>
 
-      <div class="card">
-        <div class="row spread">
-          <h3>Tài liệu đã lập chỉ mục <span id="doc-count" class="muted"></span></h3>
-          <button id="refresh-docs" type="button" class="secondary">Tải lại</button>
+      <!-- Documents -->
+      <section id="view-docs" class="view view-docs hidden" aria-label="Tài liệu">
+        <div class="page">
+          <div class="page-header">
+            <h1>Tài liệu</h1>
+            <p>Các tài liệu đã lập chỉ mục là nguồn duy nhất để trả lời câu hỏi.</p>
+          </div>
+
+          <div class="stats">
+            <div class="stat">
+              <span class="stat-label">Tài liệu</span>
+              <span id="stat-docs" class="stat-value">–</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Đoạn văn bản đã lập chỉ mục</span>
+              <span id="stat-chunks" class="stat-value">–</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Định dạng hỗ trợ</span>
+              <span class="stat-value stat-small">PDF · DOCX · XLSX</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Thêm tài liệu</h2>
+                <p>Tối đa 20 MB. File scan được nhận dạng chữ (OCR), mất khoảng 1–5 phút mỗi trang.
+                  Không tải lên tài liệu mật: đoạn tài liệu liên quan được gửi tới nhà cung cấp LLM khi trả lời.</p>
+              </div>
+            </div>
+            <form id="upload-form" class="upload-form">
+              <label id="dropzone" class="dropzone" for="upload-file">
+                <span class="dropzone-icon"><svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-upload"/></svg></span>
+                <strong id="dropzone-title">Kéo thả file vào đây hoặc bấm để chọn</strong>
+                <span id="dropzone-sub">PDF, DOCX hoặc XLSX</span>
+                <input id="upload-file" class="sr-only" type="file" accept=".pdf,.docx,.xlsx">
+              </label>
+              <div class="upload-actions">
+                <label class="switch">
+                  <input id="upload-ocr" type="checkbox" checked>
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span>Nhận dạng chữ (OCR) cho trang scan</span>
+                </label>
+                <button id="upload-button" class="btn btn-primary" type="submit" disabled>
+                  <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-upload"/></svg>Tải lên và lập chỉ mục
+                </button>
+              </div>
+            </form>
+
+            <div id="upload-progress" class="upload-progress hidden" aria-live="polite">
+              <div class="upload-file">
+                <span id="upload-badge" class="file-badge"></span>
+                <div class="upload-file-text">
+                  <strong id="upload-name"></strong>
+                  <span id="upload-status" class="muted"></span>
+                </div>
+                <span id="upload-elapsed" class="muted tabular"></span>
+              </div>
+              <div class="progress"><div id="upload-bar" class="progress-bar"></div></div>
+              <ol id="upload-steps" class="steps"></ol>
+              <p id="upload-note" class="muted small">Có thể rời trang: việc lập chỉ mục vẫn tiếp tục trên máy chủ.</p>
+            </div>
+            <div id="upload-result" class="alert hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 id="docs-title">Tài liệu đã lập chỉ mục</h2>
+              </div>
+              <div class="toolbar">
+                <div class="search">
+                  <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-search"/></svg>
+                  <label for="doc-filter" class="sr-only">Tìm tài liệu</label>
+                  <input id="doc-filter" type="search" placeholder="Tìm theo tên file" autocomplete="off">
+                </div>
+                <button id="refresh-docs" class="btn btn-outline" type="button">
+                  <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-refresh"/></svg>Tải lại
+                </button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="table" aria-labelledby="docs-title">
+                <tbody id="doc-rows"></tbody>
+              </table>
+            </div>
+            <div id="docs-error" class="alert alert-error hidden"></div>
+          </div>
         </div>
-        <table class="docs">
-          <thead><tr><th>Tên file</th><th>Số đoạn</th><th></th></tr></thead>
-          <tbody id="doc-rows"></tbody>
-        </table>
-        <div id="docs-error" class="error hidden"></div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- API key dialog -->
+  <dialog id="key-dialog" class="dialog" aria-labelledby="key-title">
+    <form id="key-form" method="dialog" autocomplete="off">
+      <div class="dialog-head">
+        <span class="dialog-icon"><svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-key"/></svg></span>
+        <div>
+          <h2 id="key-title">API key</h2>
+          <p>Nhập đúng giá trị <code>API_KEY</code> mà máy chủ đang dùng. Key được kiểm tra trước khi lưu, chỉ giữ
+            trong tab này và tự xóa khi đóng tab.</p>
+        </div>
       </div>
-    </section>
-  </main>
+      <div class="field">
+        <label for="api-key">API key</label>
+        <div class="input-group">
+          <input id="api-key" type="password" spellcheck="false" placeholder="Dán API key vào đây" aria-describedby="key-message">
+          <button id="toggle-key" class="icon-btn" type="button" aria-label="Hiện hoặc ẩn API key">
+            <svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-eye"/></svg>
+          </button>
+        </div>
+        <p id="key-message" class="field-message hidden" aria-live="polite"></p>
+      </div>
+      <div class="dialog-actions">
+        <button id="clear-key" class="btn btn-ghost" type="button">Xóa key</button>
+        <span class="spacer"></span>
+        <button class="btn btn-outline" type="button" data-close>Hủy</button>
+        <button id="save-key" class="btn btn-primary" type="submit">Lưu</button>
+      </div>
+    </form>
+  </dialog>
 
-  <footer class="muted">
-    Tài liệu và câu hỏi được gửi tới máy chủ này và tới nhà cung cấp LLM. Không tải lên tài liệu mật.
-    · <a href="/docs">API docs</a>
-  </footer>
+  <!-- Confirmation dialog -->
+  <dialog id="confirm-dialog" class="dialog dialog-sm" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <div class="dialog-head">
+        <span class="dialog-icon danger"><svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-trash"/></svg></span>
+        <div>
+          <h2 id="confirm-title"></h2>
+          <p id="confirm-message"></p>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button class="btn btn-outline" value="cancel">Hủy</button>
+        <button id="confirm-ok" class="btn btn-danger" value="ok">Xóa</button>
+      </div>
+    </form>
+  </dialog>
 
-  <script src="app.js"></script>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="app.js?v=3"></script>
 </body>
 </html>

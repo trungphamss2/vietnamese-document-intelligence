@@ -7,6 +7,7 @@ vietnamese-document-intelligence/
 ├── app/
 │   ├── api/
 │   │   ├── security.py               # Optional X-API-Key authentication dependency
+│   │   ├── static_files.py           # Web UI file serving with Cache-Control: no-cache
 │   │   ├── uploads.py                # Shared chunked upload reader (size limit, empty-file check)
 │   │   ├── routes/
 │   │   │   ├── __init__.py
@@ -97,7 +98,7 @@ vietnamese-document-intelligence/
 │   ├── test_reranker.py              # Cross-Encoder reranking, GPU lock & OOM recovery
 │   ├── test_regressions_audit.py     # Regression tests for the code-audit fixes (chunking, layout, delete, config, thread safety)
 │   ├── test_vector_store.py          # Qdrant collection, upsert, filter, delete
-│   └── test_web_ui.py                # Web UI page, root redirect and GET /documents (M09)
+│   └── test_web_ui.py                # Web UI page, caching headers, root redirect and GET /documents (M09)
 ├── .env.example                      # Configuration template
 ├── .gitignore                        # Git exclusions (caches, virtual environments, large binaries)
 ├── README.md                         # Project overview, results and quick start
@@ -167,4 +168,4 @@ pytest -v tests/test_index_jobs.py
 ```
 
 > [!NOTE]
-> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **236 passed** across all 19 test modules (2026-12-06) with Qdrant running on `localhost:6333`.
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **238 passed** across all 19 test modules (2026-12-07) with Qdrant running on `localhost:6333`.

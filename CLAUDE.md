@@ -60,5 +60,10 @@ Luôn dùng Python trong `.venv` (Python 3.13). Python hệ thống không có c
   dòng rộng xuống cuối (CER 66% → 17% sau khi sửa ngày 2026-12-06). Đổi `layout_processor.py` thì đo lại bằng
   `scripts/evaluate_ocr.py` và index lại.
 - Git Bash: heredoc có thể làm hỏng `\n`, `\b` trong regex Python — sửa code bằng công cụ Edit, không qua heredoc.
+  Ký tự vô hình trong JS (soft hyphen U+00AD…) viết bằng `String.fromCharCode(0xad)`: escape `­` từng bị
+  công cụ sửa file đổi thành ký tự thật hoặc `\\u00ad`.
+- Web UI (`/ui`) phục vụ với `Cache-Control: no-cache` (`app/api/static_files.py`). Thiếu header này, trình duyệt
+  từng giữ `style.css` cũ cạnh `index.html` mới → trang vỡ (2026-12-07). Kiểm tra thay đổi UI bằng trình duyệt
+  **đã có bản cũ trong cache**, không chỉ profile mới.
 - Repo dùng CRLF (`core.autocrlf=true`); cảnh báo "LF will be replaced by CRLF" là bình thường.
 - LLM hiện dùng OpenRouter free (50 request/ngày). Script đánh giá có `--resume`; hết quota thì dừng, không thử lại.

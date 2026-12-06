@@ -21,7 +21,7 @@ The evaluation set is a draft written for the demo documents and has not been in
 
 ## Web UI
 
-Start the API and open <http://127.0.0.1:8000/>: one tab asks questions and shows the answer with its citations (file, page, excerpt) and processing details, the other uploads, lists and deletes documents. The page can be shared publicly for free through a Cloudflare Tunnel while this machine is running; see [docs/SETUP.md](docs/SETUP.md).
+Start the API and open <http://127.0.0.1:8000/>: a chat-style page asks questions and shows each answer with its sources (file, page, excerpt) and processing details; a documents page uploads files with live indexing progress, lists and deletes documents. Light and dark themes, works on phones. The page can be shared publicly for free through a Cloudflare Tunnel while this machine is running; see [docs/SETUP.md](docs/SETUP.md).
 
 ## How It Works
 
