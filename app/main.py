@@ -1,20 +1,39 @@
 """FastAPI application entrypoint for Vietnamese Document Intelligence Platform."""
 
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from app.api.routes import documents, indexing, jobs, rag
 from app.api.security import require_api_key
 from app.api.static_files import NoCacheStaticFiles
 from app.core.config import settings
 from app.core.exceptions import DocumentParserException
+from app.core.metrics import MetricsMiddleware, render_latest
 from app.schemas.document import HealthResponse
+from app.services import index_jobs
+from app.services.warmup import start_background_preload
 
 logger = logging.getLogger(__name__)
+
+# uvicorn configures only its own loggers: give the application's loggers a level and, when nothing else
+# configured logging, a console handler, so preload, indexing-job and error messages reach the console.
+logging.getLogger("app").setLevel(settings.LOG_LEVEL.upper())
+if not logging.getLogger().handlers:
+    logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Load the question-path models now, in the background, instead of during the first question (~70 s)
+    if settings.PRELOAD_MODELS_ON_STARTUP:
+        start_background_preload()
+    yield
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -23,6 +42,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
+    lifespan=lifespan,
 )
 
 # CORS: the API authenticates with an X-API-Key header, not cookies, so credentials are never allowed
@@ -33,6 +53,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Prometheus request metrics (M08); does nothing when METRICS_ENABLED is off
+app.add_middleware(MetricsMiddleware)
 
 # Register API routes (all protected by the optional API key; /health below stays public)
 _protected = [Depends(require_api_key)]
@@ -90,3 +113,20 @@ async def health_check() -> HealthResponse:
         version=settings.VERSION,
         environment=settings.ENVIRONMENT,
     )
+
+
+@app.get(
+    "/metrics",
+    tags=["System"],
+    summary="Prometheus metrics",
+    description="Request counts and latency by route, and background indexing jobs, in the Prometheus text "
+    "format. Needs the API key when one is set; answers 404 when METRICS_ENABLED is off.",
+    dependencies=_protected,
+    response_class=Response,
+)
+def prometheus_metrics() -> Response:
+    if not settings.METRICS_ENABLED:
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": "Not Found"})
+    manager = index_jobs.current_manager()  # never create the job manager just to report on it
+    body, content_type = render_latest(manager.pending_count() if manager else 0)
+    return Response(content=body, media_type=content_type)

@@ -6,7 +6,7 @@ const KEY_STORAGE = "vietdoc-api-key";
 const THEME_STORAGE = "vietdoc-theme";
 const $ = (id) => document.getElementById(id);
 
-const state = { asking: false, uploading: false, file: null, documents: [] };
+const state = { asking: false, uploading: false, files: [], documents: [] };
 
 // ---------- DOM helpers ----------
 function el(tag, text, className) {
@@ -676,27 +676,34 @@ const JOB_ERROR_MESSAGES = {
   415: "Định dạng file không được hỗ trợ (chỉ PDF, DOCX, XLSX).",
   422: "Không đọc được tài liệu (file hỏng hoặc có mật khẩu).",
   500: "Lỗi máy chủ khi lập chỉ mục.",
+  503: "Máy chủ đã khởi động lại khi đang xử lý file này. Hãy tải file lên lại.",
 };
 const UPLOAD_ERRORS = { 429: "Hàng đợi lập chỉ mục đang đầy. Thử lại sau ít phút." };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function selectFile(file) {
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+function selectFiles(fileList) {
   show($("upload-result"), false);
-  if (file && !ALLOWED_EXTENSIONS.includes(extensionOf(file.name))) {
-    toast("Chỉ hỗ trợ file PDF, DOCX, XLSX.", "error");
-    file = null;
+  const files = Array.from(fileList || []);
+  const rejected = files.filter((f) => !ALLOWED_EXTENSIONS.includes(extensionOf(f.name)) || f.size > MAX_FILE_BYTES);
+  if (rejected.length) {
+    toast(`Bỏ qua ${rejected.map((f) => `"${f.name}"`).join(", ")}: chỉ nhận PDF, DOCX, XLSX tối đa 20 MB.`, "error");
   }
-  state.file = file || null;
-  $("dropzone").classList.toggle("has-file", Boolean(state.file));
-  $("dropzone-title").replaceChildren(state.file ? breakableName(state.file.name) : "Kéo thả file vào đây hoặc bấm để chọn");
-  $("dropzone-sub").textContent = state.file
-    ? `${formatBytes(state.file.size)} · bấm để chọn file khác`
-    : "PDF, DOCX hoặc XLSX";
-  $("upload-button").disabled = !state.file;
+  state.files = files.filter((f) => !rejected.includes(f));
+  const count = state.files.length;
+  const total = state.files.reduce((sum, f) => sum + f.size, 0);
+  $("dropzone").classList.toggle("has-file", count > 0);
+  if (count === 1) $("dropzone-title").replaceChildren(breakableName(state.files[0].name));
+  else $("dropzone-title").textContent = count ? `${count} tài liệu đã chọn` : "Kéo thả file vào đây hoặc bấm để chọn";
+  $("dropzone-sub").textContent = count
+    ? `${formatBytes(total)} · bấm để chọn lại`
+    : "Một hoặc nhiều file PDF, DOCX, XLSX · tối đa 20 MB mỗi file";
+  $("upload-button").disabled = count === 0;
 }
 
 $("upload-file").addEventListener("change", (event) => {
-  if (!state.uploading) selectFile(event.target.files[0]);
+  if (!state.uploading) selectFiles(event.target.files);
 });
 const dropzone = $("dropzone");
 ["dragenter", "dragover"].forEach((type) => {
@@ -710,14 +717,14 @@ const dropzone = $("dropzone");
 });
 dropzone.addEventListener("drop", (event) => {
   event.preventDefault();
-  if (!state.uploading) selectFile(event.dataTransfer.files[0]);
+  if (!state.uploading) selectFiles(event.dataTransfer.files);
 });
 
 function setUploading(busy) {
   state.uploading = busy;
   $("upload-file").disabled = busy;
   $("dropzone").classList.toggle("disabled", busy);
-  $("upload-button").disabled = busy || !state.file;
+  $("upload-button").disabled = busy || state.files.length === 0;
 }
 
 function renderSteps(activeKey, failed) {
@@ -744,21 +751,26 @@ function setProgress(mode, fraction) {
   $("upload-bar").style.width = mode ? "" : `${Math.round((fraction || 0) * 100)}%`;
 }
 
-// Background indexing: queue the file, then poll the job (no request lasts long enough to hit
-// Cloudflare's ~100 s limit). Falls back to the synchronous endpoint when the server disables jobs.
-async function indexInBackground(form, onUpdate) {
-  let job = await apiUpload("/documents/index/async", form, {
-    allowNotFound: true,
-    errorMessages: UPLOAD_ERRORS,
-    onProgress: (fraction) => onUpdate({ phase: "upload", fraction }),
-  });
-  if (job === null) {
-    onUpdate({ phase: "sync" });
-    return api("/documents/index", { method: "POST", body: form });
-  }
+function jobErrorMessage(job) {
+  const err = job.error || {};
+  const base = JOB_ERROR_MESSAGES[err.status_code] || "Lập chỉ mục thất bại.";
+  return err.detail ? `${base} Chi tiết: ${err.detail}` : base;
+}
+
+// Background indexing: every file of a batch is queued first (the uploads are quick, the server then works
+// through them in order even if the page is closed), then each job is polled. No request lasts long enough
+// to hit Cloudflare's ~100 s limit. Falls back to the synchronous endpoint when the server disables jobs.
+function uploadForm(file) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("enable_ocr", $("upload-ocr").checked ? "true" : "false");
+  return form;
+}
+
+async function followJob(job, onUpdate) {
   let failures = 0;
   while (job.status === "queued" || job.status === "running") {
-    onUpdate({ phase: "job", job });
+    onUpdate(job);
     await sleep(2000);
     try {
       job = await api(`/jobs/${encodeURIComponent(job.job_id)}`);
@@ -768,92 +780,173 @@ async function indexInBackground(form, onUpdate) {
       if (failures >= 5) throw new Error(`Mất kết nối khi theo dõi tiến độ. ${err.message}`);
     }
   }
-  if (job.status === "failed") {
-    const err = job.error || {};
-    const base = JOB_ERROR_MESSAGES[err.status_code] || "Lập chỉ mục thất bại.";
-    throw new Error(err.detail ? `${base} Chi tiết: ${err.detail}` : base);
-  }
+  if (job.status === "failed") throw new Error(jobErrorMessage(job));
   return job.result;
+}
+
+// ----- progress panel: the file being worked on, plus the list of the batch -----
+const upload = { current: null, started: 0, timer: null };
+
+function focusItem(item) {
+  if (upload.current === item) return;
+  upload.current = item;
+  upload.started = Date.now();
+  const badge = $("upload-badge");
+  badge.className = `file-badge ${extensionOf(item.file.name)}`;
+  badge.textContent = extensionOf(item.file.name).toUpperCase();
+  $("upload-name").textContent = item.file.name;
+  $("upload-elapsed").textContent = "0 giây";
+}
+
+function setItem(item, text, kind) {
+  item.text = text;
+  item.kind = kind || "";
+  item.row.className = `queue-item ${item.kind}`;
+  item.status.textContent = text;
+  if (upload.current === item) $("upload-status").textContent = text;
+}
+
+function batchRow(item, index) {
+  const row = el("li", null, "queue-item");
+  const text = el("div", null, "queue-text");
+  const name = el("span", null, "queue-name");
+  name.append(breakableName(item.file.name));
+  const status = el("span", "Chờ tải lên", "queue-status");
+  text.append(name, status);
+  row.append(el("span", index + 1, "queue-num"), fileBadge(item.file.name, true), text);
+  item.row = row;
+  item.status = status;
+  return row;
+}
+
+function showJob(item, job) {
+  focusItem(item);
+  show($("upload-note"), true);
+  setProgress("indeterminate");
+  if (job.status === "queued") {
+    renderSteps("parsing");
+    setItem(item, job.queue_position ? `Đang chờ đến lượt (${job.queue_position} tài liệu phía trước).` : "Đang chờ đến lượt…");
+  } else {
+    const stage = STAGE_TEXT[job.stage] ? job.stage : "parsing";
+    item.step = stage;
+    renderSteps(stage);
+    setItem(item, STAGE_TEXT[stage], "active");
+  }
+}
+
+async function queueItem(item) {
+  focusItem(item);
+  item.step = "upload";
+  renderSteps("upload");
+  setProgress("", 0);
+  const form = uploadForm(item.file);
+  const job = await apiUpload("/documents/index/async", form, {
+    allowNotFound: true,
+    errorMessages: UPLOAD_ERRORS,
+    onProgress: (fraction) => {
+      setProgress(fraction < 1 ? "" : "indeterminate", fraction);
+      setItem(item, fraction < 1
+        ? `Đang tải lên… ${Math.round(fraction * 100)}% (${formatBytes(item.file.size)})`
+        : "Đã tải lên, máy chủ đang tiếp nhận…", "active");
+    },
+  });
+  if (job !== null) {
+    item.job = job;
+    item.step = "parsing"; // from here a failure comes from the server-side steps, not from the upload
+    setItem(item, "Đã vào hàng đợi.");
+    return;
+  }
+  // Jobs disabled on the server: index synchronously, one file at a time
+  item.step = "parsing";
+  renderSteps("parsing");
+  setProgress("indeterminate");
+  setItem(item, "Máy chủ không bật chạy nền: giữ trang mở đến khi xong.", "active");
+  item.result = await api("/documents/index", { method: "POST", body: form });
+}
+
+function finishItem(item, result, error) {
+  if (error) {
+    item.error = error.message;
+    setItem(item, error.message, "failed");
+  } else {
+    item.result = result;
+    setItem(item, `Xong · ${result.total_chunks} đoạn văn bản`, "done");
+  }
+  if (upload.current === item) {
+    renderSteps(error ? item.step || "upload" : "done", Boolean(error));
+    setProgress(error ? "failed" : "done");
+  }
+}
+
+function showBatchResult(items) {
+  const done = items.filter((i) => i.result);
+  const failed = items.filter((i) => i.error);
+  const result = $("upload-result");
+  result.className = `alert ${failed.length ? (done.length ? "alert-warn" : "alert-error") : "alert-ok"}`;
+  let message;
+  if (items.length === 1) {
+    message = failed.length
+      ? failed[0].error
+      : `Đã lập chỉ mục "${done[0].result.filename}": ${done[0].result.total_chunks} đoạn văn bản. Bạn có thể hỏi về tài liệu này ngay.`;
+  } else {
+    const chunks = done.reduce((sum, i) => sum + i.result.total_chunks, 0);
+    message = `Đã lập chỉ mục ${done.length}/${items.length} tài liệu (${chunks} đoạn văn bản).`;
+    if (failed.length) message += ` Lỗi: ${failed.map((i) => `"${i.file.name}"`).join(", ")} (xem danh sách bên trên).`;
+  }
+  result.replaceChildren(icon(failed.length ? "alert" : "check"), el("span", message));
+  show(result, true);
+  if (done.length) toast(items.length === 1 ? `Đã lập chỉ mục "${done[0].result.filename}".` : `Đã lập chỉ mục ${done.length} tài liệu.`);
 }
 
 $("upload-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const file = state.file;
-  if (!file || state.uploading) return;
+  if (!state.files.length || state.uploading) return;
+  const items = state.files.map((file) => ({ file }));
   setUploading(true);
   show($("upload-result"), false);
-
-  const badge = $("upload-badge");
-  badge.className = `file-badge ${extensionOf(file.name)}`;
-  badge.textContent = extensionOf(file.name).toUpperCase();
-  $("upload-name").textContent = file.name;
-  $("upload-status").textContent = "Đang tải lên…";
   show($("upload-note"), false);
+  const queueList = $("upload-queue");
+  queueList.replaceChildren(...items.map(batchRow));
+  $("upload-progress").classList.remove("batch-done");
+  show(queueList, items.length > 1);
+  upload.current = null;
   show($("upload-progress"), true);
-  renderSteps("upload");
-  setProgress("", 0);
-  const started = Date.now();
-  const timer = setInterval(() => {
-    $("upload-elapsed").textContent = elapsedSince(started);
+  upload.timer = setInterval(() => {
+    $("upload-elapsed").textContent = elapsedSince(upload.started);
   }, 1000);
-  $("upload-elapsed").textContent = "0 giây";
 
-  let currentStep = "upload";
-  const form = new FormData();
-  form.append("file", file);
-  form.append("enable_ocr", $("upload-ocr").checked ? "true" : "false");
   try {
-    const data = await indexInBackground(form, (update) => {
-      if (update.phase === "upload") {
-        currentStep = "upload";
-        setProgress(update.fraction < 1 ? "" : "indeterminate", update.fraction);
-        $("upload-status").textContent = update.fraction < 1
-          ? `Đang tải lên… ${Math.round(update.fraction * 100)}% (${formatBytes(file.size)})`
-          : "Đã tải lên, máy chủ đang tiếp nhận…";
-      } else if (update.phase === "sync") {
-        currentStep = "parsing";
-        renderSteps("parsing");
-        setProgress("indeterminate");
-        $("upload-status").textContent = "Máy chủ không bật chạy nền: giữ trang mở đến khi xong.";
-      } else {
-        const job = update.job;
-        show($("upload-note"), true);
-        setProgress("indeterminate");
-        if (job.status === "queued") {
-          currentStep = "parsing";
-          renderSteps("parsing");
-          $("upload-status").textContent = job.queue_position
-            ? `Đang chờ đến lượt (${job.queue_position} tài liệu phía trước).`
-            : "Đang chờ đến lượt…";
-        } else {
-          currentStep = STAGE_TEXT[job.stage] ? job.stage : "parsing";
-          renderSteps(currentStep);
-          $("upload-status").textContent = STAGE_TEXT[currentStep];
-        }
+    // 1. Queue every file (a failed upload does not stop the others)
+    for (const item of items) {
+      try {
+        await queueItem(item);
+        if (item.result) finishItem(item, item.result);
+      } catch (err) {
+        finishItem(item, null, err);
       }
-    });
-    renderSteps("done");
-    setProgress("done");
-    $("upload-status").textContent = `Hoàn tất sau ${elapsedSince(started)}.`;
+    }
+    // 2. Follow the jobs in queue order: the server runs them one by one in that order
+    for (const item of items.filter((i) => i.job && !i.error)) {
+      try {
+        finishItem(item, await followJob(item.job, (job) => showJob(item, job)));
+      } catch (err) {
+        finishItem(item, null, err);
+      }
+    }
+    if (items.length === 1) {
+      $("upload-status").textContent = items[0].result ? `Hoàn tất sau ${elapsedSince(upload.started)}.` : "Không thành công.";
+    } else {
+      $("upload-progress").classList.add("batch-done"); // the list and the summary tell the whole story
+    }
     show($("upload-note"), false);
-    const result = $("upload-result");
-    result.className = "alert alert-ok";
-    result.replaceChildren(icon("check"), el("span", `Đã lập chỉ mục "${data.filename}": ${data.total_chunks} đoạn văn bản. Bạn có thể hỏi về tài liệu này ngay.`));
-    toast(`Đã lập chỉ mục "${data.filename}".`);
-    $("upload-form").reset();
-    selectFile(null);
-    show($("upload-result"), true);
-    loadDocuments();
-  } catch (err) {
-    renderSteps(currentStep, true);
-    setProgress("failed");
-    $("upload-status").textContent = "Không thành công.";
-    show($("upload-note"), false);
-    const result = $("upload-result");
-    result.className = "alert alert-error";
-    result.replaceChildren(icon("alert"), el("span", err.message));
+    if (items.some((i) => i.result)) {
+      $("upload-form").reset();
+      selectFiles([]); // also hides the result box, so the result is shown after it
+      loadDocuments();
+    }
+    showBatchResult(items);
   } finally {
-    clearInterval(timer);
+    clearInterval(upload.timer);
     setUploading(false);
   }
 });

@@ -3,7 +3,7 @@
 import datetime
 import io
 import os
-from typing import Any, Dict, List
+from typing import Any
 import pytest
 import pymupdf
 import docx

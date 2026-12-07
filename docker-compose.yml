@@ -1,0 +1,38 @@
+# API + Qdrant in containers (Milestone 08), CPU only. See docs/SETUP.md, "Run everything with Docker Compose".
+#
+#   docker compose up -d --build        # first start downloads ~5 GB of model weights into the "models" volume
+#   docker compose logs -f api
+#
+# This stack has its own Qdrant and its own volumes: it does not touch a Qdrant started separately for
+# development (./qdrant_storage). Index documents into it through the API or the web UI.
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.2
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+    # No published port: only the API talks to it. Add "127.0.0.1:6335:6333" here to inspect it.
+
+  api:
+    build: .
+    image: vietdoc-api:latest
+    depends_on:
+      - qdrant
+    env_file:
+      - path: .env          # API_KEY, LLM_* ... (read at run time, never copied into the image)
+        required: false
+    environment:
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: "6333"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"   # localhost only; expose it through Cloudflare Tunnel, not the router
+    volumes:
+      - models:/models          # Hugging Face and PaddleOCR weights
+      - app_state:/app/state    # BM25 index and the indexing job store
+    restart: unless-stopped
+
+volumes:
+  qdrant_data:
+  models:
+  app_state:

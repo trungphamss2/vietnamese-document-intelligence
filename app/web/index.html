@@ -15,7 +15,7 @@
     })();
   </script>
   <!-- ?v= changes the URL so browsers drop copies cached before the server sent Cache-Control: no-cache -->
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <!-- Icon sprite (drawn for this page) -->
@@ -162,8 +162,8 @@
               <label id="dropzone" class="dropzone" for="upload-file">
                 <span class="dropzone-icon"><svg class="icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-upload"/></svg></span>
                 <strong id="dropzone-title">Kéo thả file vào đây hoặc bấm để chọn</strong>
-                <span id="dropzone-sub">PDF, DOCX hoặc XLSX</span>
-                <input id="upload-file" class="sr-only" type="file" accept=".pdf,.docx,.xlsx">
+                <span id="dropzone-sub">Một hoặc nhiều file PDF, DOCX, XLSX · tối đa 20 MB mỗi file</span>
+                <input id="upload-file" class="sr-only" type="file" accept=".pdf,.docx,.xlsx" multiple>
               </label>
               <div class="upload-actions">
                 <label class="switch">
@@ -189,6 +189,7 @@
               <div class="progress"><div id="upload-bar" class="progress-bar"></div></div>
               <ol id="upload-steps" class="steps"></ol>
               <p id="upload-note" class="muted small">Có thể rời trang: việc lập chỉ mục vẫn tiếp tục trên máy chủ.</p>
+              <ol id="upload-queue" class="upload-queue hidden" aria-label="Các file trong lô"></ol>
             </div>
             <div id="upload-result" class="alert hidden"></div>
           </div>
@@ -272,6 +273,6 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

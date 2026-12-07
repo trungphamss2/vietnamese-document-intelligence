@@ -55,6 +55,7 @@ htmlcov/
 data/processed/*
 !data/processed/.gitkeep
 data/bm25_index.json
+data/index_jobs.sqlite3*
 data/*.tmp
 .cache/
 qdrant_storage/

@@ -1,7 +1,7 @@
 """Unit tests for IntelligentTextChunker (Milestone 03)."""
 
 import pytest
-from app.schemas.chunk import ChunkingConfig, TextChunk
+from app.schemas.chunk import ChunkingConfig
 from app.schemas.document import (
     DocumentMetadata,
     DocumentParseResponse,

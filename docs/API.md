@@ -24,6 +24,30 @@ curl.exe -X GET "http://127.0.0.1:8000/health"
 
 ---
 
+## `GET /metrics` *(Prometheus, M08)*
+
+Metrics in the Prometheus text format. Needs `X-API-Key` like the other routes when `API_KEY` is set; answers `404` when `METRICS_ENABLED=false`.
+
+| Metric | Type | Labels |
+| --- | --- | --- |
+| `vietdoc_http_requests_total` | counter | `method`, `route` (template such as `/jobs/{job_id}`; `/ui` for web UI files; `unmatched` for unknown paths), `status` |
+| `vietdoc_http_request_duration_seconds` | histogram (0.05 s to 100 s) | `method`, `route` |
+| `vietdoc_index_jobs_finished_total` | counter | `status` (`succeeded`, `failed`) |
+| `vietdoc_index_job_duration_seconds` | histogram (1 s to 30 min) | none |
+| `vietdoc_index_jobs_pending` | gauge | none |
+
+Labels never carry ids, file names or query text. Prometheus scrape config with the key (Prometheus 2.55+ supports `http_headers`):
+
+```yaml
+scrape_configs:
+  - job_name: vietdoc
+    static_configs: [{ targets: ["127.0.0.1:8000"] }]
+    http_headers:
+      X-API-Key: { values: ["<API_KEY>"] }
+```
+
+---
+
 ## `POST /documents/parse`
 
 Extracts structured text, layout metadata, and reconstructed tables from an uploaded document without storing it in the vector database.
@@ -147,7 +171,7 @@ Same form parameters and the same result as `POST /documents/index`, but the req
 - Jobs run **one at a time** in submission order, in one worker thread inside the API process (PaddleOCR is not thread-safe and the GPU is shared, so parallel jobs would not be faster).
 - The file type is checked before queueing (HTTP 415); size and empty-file limits are the same as the synchronous endpoint (413, 400).
 - HTTP 429 when `INDEX_JOB_MAX_PENDING` jobs are already waiting.
-- Jobs are kept **in memory**: a server restart forgets queued and finished jobs (a queued document is then not indexed and must be uploaded again).
+- Job states are saved to `INDEX_JOB_STORE_PATH` (SQLite), so `GET /jobs/{job_id}` still answers after a server restart. The uploaded file of a job is only held in memory: a job that a restart cut off (queued or running) is reported `failed` with `error.status_code` 503 and the document must be uploaded again.
 - HTTP 404 when `ASYNC_INDEXING_ENABLED=False`.
 
 **Example Request:**
@@ -187,7 +211,7 @@ State of a background indexing job. Poll it (the web UI polls every 2 s) until `
 | `result` | When succeeded: the same object `POST /documents/index` returns |
 | `error` | When failed: `{"status_code": ..., "detail": ...}`, with the HTTP status the synchronous endpoint would have returned (`415`, `400`, `422` for an unreadable or encrypted file, `500` for OCR/embedding/Qdrant/BM25 failures) |
 
-HTTP 404 for an unknown job id: never created, forgotten after a restart, or dropped once `INDEX_JOB_HISTORY` newer jobs have finished.
+HTTP 404 for an unknown job id: never created, dropped once `INDEX_JOB_HISTORY` newer jobs have finished, or forgotten after a restart when `INDEX_JOB_STORE_PATH` is empty.
 
 ---
 

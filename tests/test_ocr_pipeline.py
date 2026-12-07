@@ -18,7 +18,6 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.schemas.document import FileType, SegmentType
 from app.services.document_parser import DocumentParser
-from app.services.document_router import DocumentRouter
 from app.services.layout_processor import LayoutProcessor
 from app.services.ocr_engine import OCRLine, OCRResult, VietnameseOCREngine, get_ocr_engine
 

@@ -34,10 +34,24 @@ class Settings(BaseSettings):
 
     # Background indexing (M07): POST /documents/index/async queues the work and returns a job id at once.
     # One worker runs the jobs in order (OCR is not thread-safe and the GPU is shared); uploads beyond
-    # INDEX_JOB_MAX_PENDING waiting jobs are refused with 429. Jobs live in memory: a restart forgets them.
+    # INDEX_JOB_MAX_PENDING waiting jobs are refused with 429. Job states are also written to a SQLite file,
+    # so GET /jobs/{job_id} still answers after a restart; jobs a restart cut off are reported failed (503),
+    # because their uploaded file only lived in memory. Empty INDEX_JOB_STORE_PATH = memory only.
     ASYNC_INDEXING_ENABLED: bool = True
     INDEX_JOB_MAX_PENDING: int = 10
     INDEX_JOB_HISTORY: int = 100  # finished jobs kept for GET /jobs/{job_id}
+    INDEX_JOB_STORE_PATH: str = str(_PROJECT_ROOT / "data" / "index_jobs.sqlite3")
+
+    # M09: load embedding, reranker, Qdrant and BM25 in a background thread when the server starts, so the
+    # first question does not wait ~70 s for the models. Off = load on first use.
+    PRELOAD_MODELS_ON_STARTUP: bool = True
+
+    # M08: Prometheus metrics at GET /metrics (request counts and latency by route, indexing jobs). The
+    # endpoint needs the API key like every other route. Off = /metrics answers 404 and nothing is recorded.
+    METRICS_ENABLED: bool = True
+
+    # Level of the application's own log messages (DEBUG, INFO, WARNING, ERROR)
+    LOG_LEVEL: str = "INFO"
 
     # OCR & Vision Layout Configuration (Milestone 02)
     OCR_ENABLED: bool = True

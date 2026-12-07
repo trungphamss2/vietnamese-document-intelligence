@@ -16,7 +16,7 @@ from docx.shared import Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 import openpyxl
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.styles import Font, PatternFill, Alignment
 import pymupdf
 
 BASE_DIR = Path("D:/rag/vietnamese-document-intelligence")
@@ -356,7 +356,6 @@ def create_pdf_scan_01():
             rect = pymupdf.Rect(cur_x, cur_y, cur_x + col_w[i], cur_y + 22)
             page.draw_rect(rect, color=(0.4, 0.4, 0.4), fill=(1, 1, 1), width=0.5)
             align = pymupdf.TEXT_ALIGN_CENTER if i in (0, 2, 3) else (pymupdf.TEXT_ALIGN_RIGHT if i in (4, 5) else pymupdf.TEXT_ALIGN_LEFT)
-            padding_x = 4 if align == pymupdf.TEXT_ALIGN_LEFT else (0 if align == pymupdf.TEXT_ALIGN_CENTER else -4)
             page.insert_textbox(pymupdf.Rect(cur_x + 3, cur_y + 3, cur_x + col_w[i] - 3, cur_y + 22),
                                  val, fontname="ar", fontsize=8.5, align=align)
             cur_x += col_w[i]
@@ -838,10 +837,6 @@ def create_xlsx_01():
     header_font = Font(name="Arial", size=11, bold=True, color="FFFFFF")
     header_fill = PatternFill(start_color="1F497D", end_color="1F497D", fill_type="solid")
     center_align = Alignment(horizontal="center", vertical="center")
-    border_thin = Border(left=Side(style='thin', color='BFBFBF'),
-                         right=Side(style='thin', color='BFBFBF'),
-                         top=Side(style='thin', color='BFBFBF'),
-                         bottom=Side(style='thin', color='BFBFBF'))
 
     # Sheet 1: TongQuanNganSach
     ws1 = wb.create_sheet(title="TongQuanNganSach")
@@ -1171,7 +1166,7 @@ def create_pdf_complex_02():
         "Nghị định 13/2023/NĐ-CP đặt ra rào cản pháp lý nghiêm ngặt: dữ liệu tài liệu doanh nghiệp không được gửi ra các API "
         "đám mây nước ngoài không rõ kiểm soát. Do đó, việc xây dựng pipeline xử lý On-Premise hoặc Cloud nội địa là bắt buộc."
     )
-    page2_col2 = page1.insert_textbox(col2_rect, col2_text, fontname="ar", fontsize=9.2, lineheight=1.35)
+    page1.insert_textbox(col2_rect, col2_text, fontname="ar", fontsize=9.2, lineheight=1.35)
 
     # --- Page 2 ---
     page2 = doc.new_page(width=595, height=842)

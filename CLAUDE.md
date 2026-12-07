@@ -6,8 +6,8 @@ trong `.claude/rules/` (tự nạp khi làm việc với file tương ứng); qu
 ## Dự án
 
 Pipeline đọc tài liệu tiếng Việt (PDF/DOCX/XLSX, cả bản scan) → chunk → BGE-M3 + Qdrant + BM25 → hybrid
-search + reranker → Agentic RAG (LangGraph) trả lời có trích dẫn. M01–M05 hoàn thành; M06 (nén ngữ cảnh,
-guardrails, đánh giá), M07 (index chạy nền: `app/services/index_jobs.py`) và M09 (web UI) đang làm. Tóm tắt và bảng kết quả: `README.md`; chi tiết trong `docs/` (bảng thư mục bên dưới).
+search + reranker → Agentic RAG (LangGraph) trả lời có trích dẫn. M01–M09 hoàn thành (M06: nén ngữ cảnh và
+guardrail tắt mặc định, chưa đo với LLM thật; M08: Docker CPU, `/metrics`, CI). Việc để sau: `docs/ROADMAP.md`, mục Future work. Tóm tắt và bảng kết quả: `README.md`; chi tiết trong `docs/` (bảng thư mục bên dưới).
 
 | Thư mục | Nội dung |
 | --- | --- |
@@ -29,6 +29,8 @@ guardrails, đánh giá), M07 (index chạy nền: `app/services/index_jobs.py`)
 .venv/Scripts/uvicorn.exe app.main:app --reload             # chạy API, docs tại /docs
 curl -s localhost:6333/collections                         # Qdrant có chạy không (Docker, xem docs/SETUP.md)
 .venv/Scripts/python.exe scripts/index_demo_dataset.py      # index lại 10 tài liệu demo (Qdrant + BM25)
+VIETDOC_TESTS_WITHOUT_MODELS=1 .venv/Scripts/python.exe -m pytest -q   # như CI: bỏ qua test cần trọng số model
+API_PORT=8100 docker compose up -d --build                 # stack Docker CPU (Qdrant riêng, không đụng ./qdrant_storage)
 ```
 
 Luôn dùng Python trong `.venv` (Python 3.13). Python hệ thống không có các thư viện của dự án.
@@ -65,5 +67,7 @@ Luôn dùng Python trong `.venv` (Python 3.13). Python hệ thống không có c
 - Web UI (`/ui`) phục vụ với `Cache-Control: no-cache` (`app/api/static_files.py`). Thiếu header này, trình duyệt
   từng giữ `style.css` cũ cạnh `index.html` mới → trang vỡ (2026-12-07). Kiểm tra thay đổi UI bằng trình duyệt
   **đã có bản cũ trong cache**, không chỉ profile mới.
+- curl trong Git Bash: JSON tiếng Việt truyền thẳng bằng `-d '...'` bị đổi mã → server trả 400 "error parsing
+  the body". Ghi body ra file UTF-8 rồi gửi `--data-binary @file`.
 - Repo dùng CRLF (`core.autocrlf=true`); cảnh báo "LF will be replaced by CRLF" là bình thường.
 - LLM hiện dùng OpenRouter free (50 request/ngày). Script đánh giá có `--resume`; hết quota thì dừng, không thử lại.

@@ -16,7 +16,11 @@ Copy-Item .env.example .env
 | `MAX_FILE_SIZE_BYTES` | `20971520` | Upload file ceiling in bytes (20 MB) |
 | `ASYNC_INDEXING_ENABLED` | `True` | Enable `POST /documents/index/async` and `GET /jobs/{job_id}` (background indexing, M07) |
 | `INDEX_JOB_MAX_PENDING` | `10` | Waiting background jobs allowed before uploads are refused with HTTP 429 (each holds its file in memory) |
-| `INDEX_JOB_HISTORY` | `100` | Finished jobs kept in memory for `GET /jobs/{job_id}` |
+| `INDEX_JOB_HISTORY` | `100` | Finished jobs kept for `GET /jobs/{job_id}` |
+| `INDEX_JOB_STORE_PATH` | `data/index_jobs.sqlite3` | SQLite file that keeps job states across restarts; empty = memory only. An unreadable file is renamed `.corrupt` and a new one started |
+| `PRELOAD_MODELS_ON_STARTUP` | `true` | Load embedding, reranker (when `RAG_ENABLE_RERANKING`), Qdrant and BM25 in a background thread at server start, so the first question does not wait ~70 s; a component that fails to load is logged and retried on first use. `false` = load on first use |
+| `METRICS_ENABLED` | `true` | Prometheus metrics at `GET /metrics`: request counts and latency by route template, background indexing jobs (see [API.md](API.md#get-metrics-prometheus-m08)). Needs the API key like every route. `false` = `/metrics` answers 404 and nothing is recorded |
+| `LOG_LEVEL` | `INFO` | Level of the application's own log messages (`DEBUG`, `INFO`, `WARNING`, `ERROR`), printed to the console next to uvicorn's |
 | `OCR_ENABLED` | `True` | Enable OCR for scanned pages without text layers |
 | `OCR_LANG` | `"vi"` | PaddleOCR recognition language |
 | `OCR_USE_GPU` | `True` | Allow OCR engine to leverage CUDA if available |

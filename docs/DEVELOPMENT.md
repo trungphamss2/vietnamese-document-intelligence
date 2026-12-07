@@ -20,7 +20,8 @@ vietnamese-document-intelligence/
 │   │   ├── __init__.py
 │   │   ├── config.py                 # Pydantic Settings & environment variables
 │   │   ├── exceptions.py             # Custom domain exceptions & HTTP error mappings
-│   │   └── hf_cache.py               # Offline lookup of complete cached Hugging Face model snapshots
+│   │   ├── hf_cache.py               # Offline lookup of complete cached Hugging Face model snapshots
+│   │   └── metrics.py                # Prometheus metrics and request-timing middleware (M08)
 │   ├── schemas/
 │   │   ├── __init__.py
 │   │   ├── chunk.py                  # TextChunk, SearchRequest/Response, HybridSearchRequest/Response
@@ -46,7 +47,8 @@ vietnamese-document-intelligence/
 │   │   ├── rag_tools.py              # LangGraph StructuredTool wrapping M04 HybridSearchService (M05)
 │   │   ├── reranker_service.py       # BAAI/bge-reranker-v2-m3 FP16 Cross-Encoder & OOM fallback (M04)
 │   │   ├── text_chunker.py           # Intelligent structure-aware and table-aware chunker
-│   │   └── vector_store.py           # Qdrant client wrapper (upsert, search, deduplication, delete)
+│   │   ├── vector_store.py           # Qdrant client wrapper (upsert, search, deduplication, delete)
+│   │   └── warmup.py                 # Background model preloading at server start (M09)
 │   ├── evaluation/
 │   │   ├── __init__.py
 │   │   ├── rag_eval.py               # Q&A evaluation set schema, anchor-based evidence matching, deterministic scoring
@@ -90,16 +92,23 @@ vietnamese-document-intelligence/
 │   ├── test_embedding.py             # BGE-M3 FP16, CPU fallback, numerical consistency
 │   ├── test_evaluate_rag_script.py   # Offline tests for scripts/evaluate_rag.py and the RAGAS adapter
 │   ├── test_hybrid_search.py         # RRF fusion, deduplication & /search/hybrid API
+│   ├── test_index_job_store.py       # Job states persisted across restarts (SQLite job store, M07)
 │   ├── test_index_jobs.py            # Background indexing jobs, queue limit & /jobs API (M07)
 │   ├── test_indexing_api.py          # /documents/index, /search/vector, delete
 │   ├── test_llm_usage.py             # Per-request LLM call and token usage tracking
 │   ├── test_ocr_pipeline.py          # OCR detection, layout, 2-column, routing
 │   ├── test_rag_eval.py              # RAG evaluation set validation and scoring
+│   ├── test_metrics.py               # Prometheus metrics at GET /metrics (M08)
 │   ├── test_reranker.py              # Cross-Encoder reranking, GPU lock & OOM recovery
 │   ├── test_regressions_audit.py     # Regression tests for the code-audit fixes (chunking, layout, delete, config, thread safety)
 │   ├── test_vector_store.py          # Qdrant collection, upsert, filter, delete
+│   ├── test_startup_preload.py       # Model preloading at server start (M09)
 │   └── test_web_ui.py                # Web UI page, caching headers, root redirect and GET /documents (M09)
+├── .github/workflows/ci.yml          # CI: lint, tests without model weights, Docker build (M08)
+├── .dockerignore                     # Keeps .env, .venv, caches and runtime state out of the image
 ├── .env.example                      # Configuration template
+├── Dockerfile                        # CPU image of the API, multi-stage (M08)
+├── docker-compose.yml                # API + Qdrant with their own volumes (M08)
 ├── .gitignore                        # Git exclusions (caches, virtual environments, large binaries)
 ├── README.md                         # Project overview, results and quick start
 ├── docs/                             # Setup, configuration, API, benchmarks, RAG evaluation, development, roadmap
@@ -116,6 +125,14 @@ The repository maintains automated test suites across parser units, OCR vision p
 ```powershell
 pytest -v
 ```
+
+### Without model weights (CI)
+
+```bash
+VIETDOC_TESTS_WITHOUT_MODELS=1 HF_HUB_OFFLINE=1 .venv/Scripts/python.exe -m pytest -q -rs
+```
+
+`tests/conftest.py` then replaces the BGE-M3, reranker and PaddleOCR constructors: a test that would load real weights (~5 GB) is skipped with the reason "needs model weights" instead of downloading them. Everything else still runs, including the Qdrant tests. GitHub Actions (`.github/workflows/ci.yml`) runs pyflakes and the suite this way against a Qdrant service container, and builds the Docker image; it does not push the image anywhere. Run the full suite locally before a release, since the skipped tests are the ones that check the models themselves.
 
 ### Run Tests by Functional Module
 
@@ -161,11 +178,14 @@ pytest -v tests/test_rag_eval.py tests/test_evaluate_rag_script.py tests/test_ll
 pytest -v tests/test_context_compression.py tests/test_answer_guardrails.py
 
 # 14. Web UI and document listing (Milestone 09)
-pytest -v tests/test_web_ui.py
+pytest -v tests/test_web_ui.py tests/test_startup_preload.py
 
 # 15. Background indexing jobs (Milestone 07)
-pytest -v tests/test_index_jobs.py
+pytest -v tests/test_index_jobs.py tests/test_index_job_store.py
+
+# 16. Prometheus metrics (Milestone 08)
+pytest -v tests/test_metrics.py
 ```
 
 > [!NOTE]
-> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -v`): **238 passed** across all 19 test modules (2026-12-07) with Qdrant running on `localhost:6333`.
+> `tests/test_vector_store.py` and the live-Qdrant tests in `tests/test_indexing_api.py` require a running Qdrant instance on `localhost:6333`. The M05 tests in `tests/test_agentic_rag.py` use deterministic mocked LLM and hybrid-search components so they run offline without external LLM API keys. Full regression suite verification (`pytest -q`): **255 passed** across all 22 test modules (2026-12-07) with Qdrant running on `localhost:6333`; that run took 16.5 minutes (cause of the slowdown from the usual ~5 minutes not investigated). Without model weights (`VIETDOC_TESTS_WITHOUT_MODELS=1`): 230 passed, 24 skipped in about 2 minutes on Windows; inside the Linux Docker image 229 passed, 26 skipped (`ragas` not installed there).

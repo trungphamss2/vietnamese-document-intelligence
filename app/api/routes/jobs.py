@@ -103,7 +103,10 @@ def index_document_async(
     "/jobs/{job_id}",
     response_model=IndexJobResponse,
     summary="State of a background indexing job",
-    description="Jobs are kept in memory: unknown after a server restart or once INDEX_JOB_HISTORY newer jobs finished.",
+    description=(
+        "Job states survive a restart (INDEX_JOB_STORE_PATH); jobs a restart cut off are reported failed (503). "
+        "404 once INDEX_JOB_HISTORY newer jobs have finished."
+    ),
     dependencies=[Depends(_require_async_indexing)],
 )
 def get_job(job_id: str, manager: IndexJobManager = Depends(get_index_job_manager)) -> IndexJobResponse:

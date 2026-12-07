@@ -3,7 +3,6 @@
 import datetime
 import io
 import os
-import pytest
 from fastapi.testclient import TestClient
 import pymupdf
 import docx

@@ -662,11 +662,16 @@ def test_find_local_snapshot_returns_none_when_nothing_is_complete(tmp_path: Pat
 
 
 def test_default_paths_are_not_machine_specific():
+    # the defaults declared in Settings, not the live values: .env or the Docker image may override them
+    from app.core.config import Settings
+
+    defaults = {name: field.default for name, field in Settings.model_fields.items()}
     project_root = Path(__file__).resolve().parents[1]
-    assert Path(settings.PADDLE_CACHE_DIR).is_relative_to(project_root)
-    assert Path(settings.PADDLE_HOME_DIR).is_relative_to(project_root)
-    assert Path(settings.BM25_STORAGE_PATH) == project_root / "data" / "bm25_index.json"
-    assert settings.LOCAL_SNAPSHOT_PATH is None
+    assert Path(defaults["PADDLE_CACHE_DIR"]).is_relative_to(project_root)
+    assert Path(defaults["PADDLE_HOME_DIR"]).is_relative_to(project_root)
+    assert Path(defaults["BM25_STORAGE_PATH"]) == project_root / "data" / "bm25_index.json"
+    assert Path(defaults["INDEX_JOB_STORE_PATH"]) == project_root / "data" / "index_jobs.sqlite3"
+    assert defaults["LOCAL_SNAPSHOT_PATH"] is None
 
 
 # ---------------------------------------------------------------------------

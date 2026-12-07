@@ -79,11 +79,10 @@ def run_benchmark() -> Dict[str, Any]:
 
             # Timed inference (3 iterations average)
             latencies = []
-            oom_occurred = False
             try:
                 for _ in range(3):
                     t0 = time.perf_counter()
-                    embs = model.encode(texts, batch_size=bs, normalize_embeddings=True)
+                    model.encode(texts, batch_size=bs, normalize_embeddings=True)
                     t_diff = (time.perf_counter() - t0) * 1000
                     latencies.append(t_diff)
 
@@ -119,7 +118,6 @@ def run_benchmark() -> Dict[str, Any]:
                 })
 
             except torch.cuda.OutOfMemoryError:
-                oom_occurred = True
                 torch.cuda.empty_cache()
                 gc.collect()
                 print(f"{bs:<7} | {seq_len:<7} | {'CUDA OOM':<12} | {'0.0':<14} | {'N/A':<12} | {'> 6144 MB':<12} | 0 MB")
@@ -158,7 +156,7 @@ def run_benchmark() -> Dict[str, Any]:
 
     print("\n" + "=" * 75)
     print(f"RECOMMENDED CONFIGURATION: batch_size={recommended_bs}, max_seq_length=512, FP16=True")
-    print(f"Peak VRAM is well below 4.5 GB limit, reserving > 1.5 GB VRAM headroom for Windows & OS.")
+    print("Peak VRAM is well below 4.5 GB limit, reserving > 1.5 GB VRAM headroom for Windows & OS.")
     print("=" * 75)
 
     final_report = {

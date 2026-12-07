@@ -1,0 +1,17 @@
+# Keep secrets, local environments, caches and runtime state out of the image and the build context
+.env
+.env.*
+!.env.example
+.git
+.venv
+.cache
+.claude
+.pytest_cache
+**/__pycache__
+**/*.pyc
+qdrant_storage
+data/*
+!data/raw
+!data/ground_truth
+docs
+tests

@@ -183,10 +183,10 @@ Then open <http://127.0.0.1:8000/> for the web UI or <http://127.0.0.1:8000/docs
 | **M03** | Intelligent chunking, BGE-M3 FP16 embedding & Qdrant | Completed |
 | **M04** | Hybrid retrieval (dense + BM25) & cross-encoder reranking | Completed |
 | **M05** | Agentic RAG with LangGraph & multi-hop reasoning | Completed |
-| **M06** | Contextual compression, guardrails & evaluation | In progress |
-| **M07** | Asynchronous queue & distributed processing (background indexing jobs done; Redis / Celery planned) | In progress |
-| **M08** | Observability, tracing & containerized deployment | Planned |
-| **M09** | Web UI & free public access | In progress |
+| **M06** | Contextual compression, guardrails & evaluation (compression and guardrails off by default, not measured with a real LLM) | Completed |
+| **M07** | Asynchronous indexing queue (in-process worker, jobs persisted in SQLite, batch upload; external queue is future work) | Completed |
+| **M08** | Observability & containerized deployment (Docker Compose CPU stack, Prometheus `/metrics`, GitHub Actions CI; tracing is future work) | Completed |
+| **M09** | Web UI & free public access (models preloaded at start; named tunnel documented) | Completed |
 
 ## Known Limitations
 
