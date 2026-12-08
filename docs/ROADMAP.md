@@ -64,7 +64,7 @@
   - [x] Multi-stage CPU `Dockerfile` and `docker-compose.yml` (API + its own Qdrant, volumes for models and state; `.env` read at run time, never copied into the image). Checked on 2026-12-07: image 4.5 GB on disk (1.03 GB compressed); with the model weights already on disk the stack was healthy in 21 s and preloaded the models in 16.3 s on CPU; a DOCX indexed through a background job (13 chunks, 11.1 s), a hybrid search ran dense + BM25 + reranking (16.8 s on CPU), a finished job was still reported after `docker compose restart api`, and requests without the key got 401
   - [x] Prometheus metrics at `GET /metrics` (`METRICS_ENABLED`): requests and latency by route template, indexing jobs finished, their duration and the queue length (see [API.md](API.md))
   - [x] Application logs reach the console (`LOG_LEVEL`); before, every INFO message of the app was dropped under uvicorn
-  - [x] GitHub Actions CI: pyflakes, the test suite without model weights against a Qdrant service container, and a Docker build. The same model-free suite passed inside the Linux image on 2026-12-07 (229 passed, 26 skipped); the workflow itself has not run on GitHub yet
+  - [x] GitHub Actions CI: pyflakes, the test suite without model weights against a Qdrant service container, and a Docker build. The same model-free suite passed inside the Linux image on 2026-12-07 (229 passed, 26 skipped). The first GitHub Actions run (commit `bbeeb80`, 2026-12-08) passed both jobs
   - OpenTelemetry tracing, Grafana dashboards, a GPU image and image security scanning moved to [Future work](#future-work)
 
 ## Future work
