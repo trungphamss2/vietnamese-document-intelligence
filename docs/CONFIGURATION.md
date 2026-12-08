@@ -14,12 +14,13 @@ Copy-Item .env.example .env
 | `VERSION` | `"0.1.0"` | Current API version |
 | `ENVIRONMENT` | `"development"` | Runtime mode (`development`, `staging`, `production`) |
 | `MAX_FILE_SIZE_BYTES` | `20971520` | Upload file ceiling in bytes (20 MB) |
-| `ASYNC_INDEXING_ENABLED` | `True` | Enable `POST /documents/index/async` and `GET /jobs/{job_id}` (background indexing, M07) |
+| `ASYNC_INDEXING_ENABLED` | `True` | Enable `POST /documents/index/async`, `GET /jobs/{job_id}` and `GET /jobs` (background indexing, M07) |
 | `INDEX_JOB_MAX_PENDING` | `10` | Waiting background jobs allowed before uploads are refused with HTTP 429 (each holds its file in memory) |
 | `INDEX_JOB_HISTORY` | `100` | Finished jobs kept for `GET /jobs/{job_id}` |
 | `INDEX_JOB_STORE_PATH` | `data/index_jobs.sqlite3` | SQLite file that keeps job states across restarts; empty = memory only. An unreadable file is renamed `.corrupt` and a new one started |
 | `PRELOAD_MODELS_ON_STARTUP` | `true` | Load embedding, reranker (when `RAG_ENABLE_RERANKING`), Qdrant and BM25 in a background thread at server start, so the first question does not wait ~70 s; a component that fails to load is logged and retried on first use. `false` = load on first use |
 | `METRICS_ENABLED` | `true` | Prometheus metrics at `GET /metrics`: request counts and latency by route template, background indexing jobs (see [API.md](API.md#get-metrics-prometheus-m08)). Needs the API key like every route. `false` = `/metrics` answers 404 and nothing is recorded |
+| `DOCUMENT_CHUNKS_API_ENABLED` | `true` | `GET /documents/{document_id}/chunks`: the text indexed for a document, shown in the web UI document panel (see [API.md](API.md#get-documentsdocument_idchunks)). Needs the API key like every route. `false` = the route answers 404 and the panel shows only the document's name and id |
 | `LOG_LEVEL` | `INFO` | Level of the application's own log messages (`DEBUG`, `INFO`, `WARNING`, `ERROR`), printed to the console next to uvicorn's |
 | `OCR_ENABLED` | `True` | Enable OCR for scanned pages without text layers |
 | `OCR_LANG` | `"vi"` | PaddleOCR recognition language |
@@ -75,6 +76,8 @@ Copy-Item .env.example .env
 | `RAG_COMPRESSION_MIN_CHUNK_CHARS` | `200` | Chunks shorter than this are sent unchanged |
 | `RAG_ENABLE_NUMERIC_GUARDRAIL` | `False` | Check every number in an answer against the cited evidence; regenerate once, then flag |
 | `RAG_SELF_CONTAINED_FOLLOWUP` | `False` | Ask the LLM to write follow-up queries (`missing_query`) with the names and codes already found, not indirect references |
+| `RAG_STREAMING_ENABLED` | `True` | `POST /rag/query/stream`: the same question answering as `/rag/query`, sent as Server-Sent Events while it runs (see [API.md](API.md#post-ragquerystream-server-sent-events)). The web UI uses it to show each step and the answer as it is written, and falls back to `/rag/query` when it answers 404. `False` = 404 |
+| `RAG_STREAM_ANSWER_TOKENS` | `True` | In that stream, request the answer generation with `stream: true` and send its text as it arrives. No extra LLM call: when the provider refuses streaming before any text, the same request is made once without it (not for a timeout or a used-up quota). `False` = the stream reports the steps and the answer arrives whole at the end. `/rag/query` never streams |
 
 ## LLM Provider Setup (OpenAI or Local vLLM)
 

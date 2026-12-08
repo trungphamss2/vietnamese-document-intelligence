@@ -81,14 +81,17 @@ def test_web_ui_page_is_public_but_holds_no_data(monkeypatch):
 
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/html")
-    assert "X-API-Key" in client.get("/ui/app.js").text
     assert "secret-key" not in res.text
+    # every API call goes through js/core.js, which sends the key the user typed (kept in sessionStorage)
+    core = client.get("/ui/js/core.js").text
+    assert '"X-API-Key": apiKey()' in core and 'setRequestHeader("X-API-Key", apiKey())' in core
+    assert "secret-key" not in core
 
 
 def test_web_ui_files_are_revalidated_by_the_browser():
     """Without Cache-Control the browser picked its own lifetime from Last-Modified and kept an old
     style.css next to a new index.html after the UI changed (2026-12-06): the page rendered unstyled."""
-    for path in ("/ui/", "/ui/index.html", "/ui/style.css", "/ui/app.js"):
+    for path in ("/ui/", "/ui/index.html", "/ui/style.css", "/ui/app.js", "/ui/js/core.js"):
         res = client.get(path)
 
         assert res.status_code == 200, path
@@ -104,3 +107,46 @@ def test_web_ui_page_only_references_files_that_exist():
         if ref.startswith(("data:", "http:", "https:", "/")):
             continue
         assert client.get(f"/ui/{ref}").status_code == 200, ref
+
+
+def _module_graph(entry: str) -> dict:
+    """Follow the static ES module imports from the entry script: {served path: response}."""
+    seen: dict = {}
+    pending = [entry]
+    while pending:
+        path = pending.pop()
+        if path in seen:
+            continue
+        res = client.get(path)
+        seen[path] = res
+        if res.status_code != 200:
+            continue
+        base = path.rsplit("/", 1)[0]
+        for ref in re.findall(r'^\s*(?:import|export)\b[^"]*?"(\.{1,2}/[^"]+)"', res.text, re.M):
+            parts = f"{base}/{ref}".split("/")
+            resolved: list = []
+            for part in parts:
+                if part == "..":
+                    resolved.pop()
+                elif part != ".":
+                    resolved.append(part)
+            pending.append("/".join(resolved))
+    return seen
+
+
+def test_web_ui_modules_all_load_as_javascript():
+    """The UI is split into ES modules under js/ (2026-12-08 redesign). A module that is missing, served with
+    a non-JavaScript type or cached without revalidation stops the whole page from starting."""
+    graph = _module_graph("/ui/app.js")
+
+    assert {"/ui/js/core.js", "/ui/js/shell.js", "/ui/js/chat.js", "/ui/js/documents.js"} <= set(graph)
+    for path, res in graph.items():
+        assert res.status_code == 200, path
+        assert "javascript" in res.headers["content-type"], path
+        assert res.headers.get("cache-control") == "no-cache", path
+
+
+def test_web_ui_script_is_loaded_as_a_module():
+    html = client.get("/ui/").text
+
+    assert re.search(r'<script type="module" src="app\.js\?v=\d+"></script>', html)

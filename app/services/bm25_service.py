@@ -177,6 +177,12 @@ class BM25Service:
             self._save_index()
             return len(chunks)
 
+    def document_chunks(self, document_id: str) -> List[Dict[str, Any]]:
+        """Chunks of one document in reading order (chunk_index); empty when the document is not indexed."""
+        with _BM25_LOCK:
+            chunks = [c for c in self.chunks.values() if c.get("document_id") == document_id]
+        return sorted(chunks, key=lambda c: (int(c.get("chunk_index") or 0), str(c.get("chunk_id"))))
+
     def delete_by_document_id(self, document_id: str) -> int:
         """Delete all chunks associated with document_id and rebuild index."""
         if not document_id:

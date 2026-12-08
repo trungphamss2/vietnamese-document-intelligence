@@ -22,6 +22,7 @@ from app.services.llm_service import (
     get_llm_client,
     track_llm_usage,
 )
+from app.services.rag_events import RAGEventListener, listen_rag_events
 from app.services.rag_tools import create_hybrid_search_tool
 
 logger = logging.getLogger(__name__)
@@ -64,12 +65,20 @@ class AgenticRAGService:
             )
         return self._compiled_graph
 
-    def answer_query(self, request: RAGQueryRequest) -> RAGQueryResponse:
-        """Execute Agentic RAG workflow for a user query and return grounded answer + citations."""
-        response, _ = self.answer_query_with_evidence(request)
+    def answer_query(
+        self, request: RAGQueryRequest, on_event: Optional[RAGEventListener] = None
+    ) -> RAGQueryResponse:
+        """Execute Agentic RAG workflow for a user query and return grounded answer + citations.
+
+        ``on_event(name, data)`` receives each workflow step as it happens (see ``app/services/rag_events.py``),
+        and the answer text while it is generated; it is called from the thread running the query.
+        """
+        response, _ = self.answer_query_with_evidence(request, on_event=on_event)
         return response
 
-    def answer_query_with_evidence(self, request: RAGQueryRequest) -> Tuple[RAGQueryResponse, List[Dict[str, Any]]]:
+    def answer_query_with_evidence(
+        self, request: RAGQueryRequest, on_event: Optional[RAGEventListener] = None
+    ) -> Tuple[RAGQueryResponse, List[Dict[str, Any]]]:
         """Like ``answer_query``, but also return the full evidence chunks the answer was generated from.
 
         The API response only carries short citation excerpts; evaluation (e.g. RAGAS faithfulness and
@@ -120,7 +129,7 @@ class AgenticRAGService:
 
         try:
             graph = self._get_graph()
-            with track_llm_usage() as usage:
+            with track_llm_usage() as usage, listen_rag_events(on_event):
                 final_state = graph.invoke(initial_state, config={"recursion_limit": 20})
         except LLMClientError:
             raise

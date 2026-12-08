@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -41,3 +41,10 @@ class IndexJobResponse(BaseModel):
     finished_at: Optional[datetime] = Field(default=None, description="When it succeeded or failed (UTC)")
     result: Optional[IndexResponse] = Field(default=None, description="Indexing result when succeeded")
     error: Optional[JobError] = Field(default=None, description="Failure details when failed")
+
+
+class IndexJobListResponse(BaseModel):
+    """Recent background indexing jobs, newest first."""
+
+    jobs: List[IndexJobResponse] = Field(default_factory=list, description="Jobs, newest first")
+    pending: int = Field(..., ge=0, description="Jobs queued or running")
