@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     # endpoint needs the API key like every other route. Off = /metrics answers 404 and nothing is recorded.
     METRICS_ENABLED: bool = True
 
+    # Web UI document view: GET /documents/{id}/chunks returns the indexed text of a document. Off = 404.
+    DOCUMENT_CHUNKS_API_ENABLED: bool = True
+
     # Level of the application's own log messages (DEBUG, INFO, WARNING, ERROR)
     LOG_LEVEL: str = "INFO"
 
@@ -130,6 +133,11 @@ class Settings(BaseSettings):
     RAG_ENABLE_NUMERIC_GUARDRAIL: bool = False
     # Follow-up hops (M06): missing_query must name the entities (names, codes) found so far
     RAG_SELF_CONTAINED_FOLLOWUP: bool = False
+    # Streamed answers: POST /rag/query/stream sends each workflow step as a Server-Sent Event. Off = 404.
+    RAG_STREAMING_ENABLED: bool = True
+    # In that stream, request the answer generation with stream=true and send its text as it arrives
+    # (falls back to one plain call when the provider refuses streaming). Off = steps only, the text at the end.
+    RAG_STREAM_ANSWER_TOKENS: bool = True
 
 
     model_config = SettingsConfigDict(

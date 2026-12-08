@@ -152,6 +152,12 @@ class IndexJobManager:
             job = self._jobs.get(job_id)
             return self._snapshot_locked(job) if job else None
 
+    def recent(self, limit: int = 50) -> List[IndexJobResponse]:
+        """The newest jobs first (queued, running and the finished ones still in the history)."""
+        with self._lock:
+            jobs = list(self._jobs.values())[::-1][: max(0, limit)]
+            return [self._snapshot_locked(job) for job in jobs]
+
     def pending_count(self) -> int:
         with self._lock:
             return self._pending_locked()

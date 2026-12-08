@@ -7,10 +7,11 @@ from langchain_core.tools import StructuredTool
 from langgraph.graph import END, START, StateGraph
 
 from app.core.config import settings
-from app.core.exceptions import AgenticRAGError, LLMClientError
+from app.core.exceptions import AgenticRAGError, LLMClientError, LLMRateLimitError, LLMTimeoutError
 from app.services.answer_guardrails import find_unsupported_numbers
 from app.services.context_compressor import ContextCompressor
-from app.services.llm_service import BaseLLMClient, extract_json_object
+from app.services.llm_service import AnswerFieldExtractor, BaseLLMClient, extract_json_object
+from app.services.rag_events import emit_rag_event, rag_events_active
 
 logger = logging.getLogger(__name__)
 
@@ -231,6 +232,7 @@ def build_agentic_rag_graph(
             sub_queries = [original_query]
 
         logger.info("Query routed as route=%s with %d sub-queries.", route, len(sub_queries))
+        emit_rag_event("route", {"route": route, "sub_queries": list(sub_queries)})
         return {
             "route": route,
             "sub_queries": sub_queries,
@@ -252,6 +254,7 @@ def build_agentic_rag_graph(
         iterations += 1
         failures: List[Exception] = []
         successful_calls = 0
+        per_query: List[Dict[str, Any]] = []
         for sub_q in pending:
             if tool_calls >= max_tool_calls:
                 logger.warning("Reached max_tool_calls=%d; stopping additional retrieval calls.", max_tool_calls)
@@ -272,6 +275,7 @@ def build_agentic_rag_graph(
                     }
                 )
                 successful_calls += 1
+                per_query.append({"query": sub_q, "chunks": len(chunks) if isinstance(chunks, list) else 0})
                 if isinstance(chunks, list):
                     for chunk in chunks:
                         if isinstance(chunk, dict):
@@ -281,12 +285,14 @@ def build_agentic_rag_graph(
             except Exception as exc:
                 logger.warning("Hybrid search tool call failed for sub_query=%r: %s", sub_q, exc)
                 failures.append(exc)
+                per_query.append({"query": sub_q, "chunks": 0, "failed": True})
 
         # Every call failed and nothing was retrieved earlier: that is an infrastructure error, not
         # "no evidence". Report it instead of pretending the documents contain no answer.
         if failures and successful_calls == 0 and not raw_results:
             raise AgenticRAGError(f"Hybrid retrieval failed: {failures[0]}") from failures[0]
 
+        emit_rag_event("retrieve", {"iteration": iterations, "queries": per_query, "total_chunks": len(raw_results)})
         return {
             "pending_queries": [],
             "executed_queries": executed,
@@ -303,6 +309,8 @@ def build_agentic_rag_graph(
             max_evidence_chunks=max_evidence,
         )
         evidence_chars = sum(len(str(chunk.get("text", ""))) for chunk in evidence)
+        documents = list(dict.fromkeys(str(chunk.get("filename") or "") for chunk in evidence if chunk.get("filename")))
+        emit_rag_event("evidence", {"chunks": len(evidence), "documents": documents})
         if context_compressor is None:
             return {"evidence_chunks": evidence, "evidence_chars": evidence_chars, "compressed_evidence_chars": None}
 
@@ -332,6 +340,28 @@ def build_agentic_rag_graph(
             "retry_action": "finalize",
         }
 
+    def complete_generation(messages: List[Dict[str, str]]) -> str:
+        """Run the answer generation; while a stream listener is active, stream it and report the answer text."""
+        stream = getattr(llm_client, "chat_completion_stream", None)
+        if stream is None or not rag_events_active() or not settings.RAG_STREAM_ANSWER_TOKENS:
+            return llm_client.chat_completion(messages=messages, temperature=0.0, response_format_json=True)
+        extractor = AnswerFieldExtractor()
+        pieces: List[str] = []
+        try:
+            for piece in stream(messages=messages, temperature=0.0, response_format_json=True):
+                pieces.append(piece)
+                text = extractor.feed(piece)
+                if text:
+                    emit_rag_event("answer_delta", {"text": text})
+        except (LLMTimeoutError, LLMRateLimitError):
+            raise  # a plain call would wait as long, or hit the same quota
+        except LLMClientError as exc:
+            if pieces:
+                raise
+            logger.warning("Streamed answer generation failed before any text (%s); using a plain call.", exc)
+            return llm_client.chat_completion(messages=messages, temperature=0.0, response_format_json=True)
+        return "".join(pieces)
+
     def generate_answer_node(state: AgenticRAGState) -> Dict[str, Any]:
         """Generate grounded Vietnamese answer with chunk citations."""
         evidence_chunks = state.get("evidence_chunks") or []
@@ -355,11 +385,8 @@ def build_agentic_rag_graph(
             {"role": "user", "content": user_content},
         ]
 
-        raw_output = llm_client.chat_completion(
-            messages=messages,
-            temperature=0.0,
-            response_format_json=True,
-        )
+        emit_rag_event("generate")
+        raw_output = complete_generation(messages)
         try:
             parsed = extract_json_object(raw_output)
         except LLMClientError as exc:
@@ -420,6 +447,7 @@ def build_agentic_rag_graph(
             and tool_calls < max_tool_calls
         ):
             logger.info("Triggering follow-up multi-hop retrieval for missing_query=%r", missing_query)
+            emit_rag_event("validate", {"outcome": "follow_up", "query": missing_query})
             return {
                 "pending_queries": [missing_query],
                 "validation_passed": False,
@@ -431,6 +459,7 @@ def build_agentic_rag_graph(
         if not insufficient and not valid_cited_ids:
             if gen_retries < 1 and evidence_chunks:
                 available_ids = ", ".join(evidence_by_id.keys())
+                emit_rag_event("validate", {"outcome": "retry_citations"})
                 return {
                     "generation_retries": gen_retries + 1,
                     "validation_passed": False,
@@ -441,6 +470,7 @@ def build_agentic_rag_graph(
                     "retry_action": "retry_generate",
                 }
             # Fail safe rather than returning uncited answer
+            emit_rag_event("validate", {"outcome": "rejected"})
             return {
                 "answer": INSUFFICIENT_EVIDENCE_MESSAGE,
                 "citations": [],
@@ -477,6 +507,7 @@ def build_agentic_rag_graph(
             )
             if unsupported_numbers and gen_retries < 1:
                 logger.info("Numeric guardrail: unsupported numbers %s; regenerating once.", unsupported_numbers)
+                emit_rag_event("validate", {"outcome": "retry_numbers", "numbers": list(unsupported_numbers)})
                 return {
                     "generation_retries": gen_retries + 1,
                     "validation_passed": False,
@@ -490,6 +521,14 @@ def build_agentic_rag_graph(
 
         # A number still unsupported after the retry is reported, not hidden: the answer is kept (the check
         # can be wrong, e.g. for numbers written in words in the source) but validation does not pass.
+        emit_rag_event(
+            "validate",
+            {
+                "outcome": "unsupported_numbers" if unsupported_numbers else "ok",
+                "citations": len(citations),
+                "insufficient": insufficient,
+            },
+        )
         return {
             "citations": citations,
             "cited_chunk_ids": valid_cited_ids,

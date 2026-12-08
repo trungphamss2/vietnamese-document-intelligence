@@ -117,6 +117,27 @@ class DocumentListResponse(BaseModel):
     documents: List[IndexedDocument] = Field(default_factory=list, description="Indexed documents by filename")
 
 
+class DocumentChunk(BaseModel):
+    """One indexed chunk of a document, as stored for search."""
+
+    chunk_id: str = Field(..., description="Chunk identifier")
+    chunk_index: int = Field(..., ge=0, description="0-based position in the document")
+    page: Optional[int] = Field(default=None, description="1-based page number when the format has pages")
+    content_type: str = Field(..., description="heading, paragraph, table, sheet or page")
+    text: str = Field(..., description="Chunk text as indexed (OCR text for scanned pages)")
+    token_count: Optional[int] = Field(default=None, description="Estimated token count")
+
+
+class DocumentChunksResponse(BaseModel):
+    """Everything indexed for one document, in reading order."""
+
+    document_id: str = Field(..., description="Document identifier")
+    filename: str = Field(..., description="Original filename")
+    total_chunks: int = Field(..., ge=0, description="Number of chunks")
+    pages: Optional[int] = Field(default=None, description="Number of distinct pages the chunks come from")
+    chunks: List[DocumentChunk] = Field(default_factory=list, description="Chunks in reading order")
+
+
 class HybridSearchRequest(BaseModel):
     """Request model for hybrid retrieval (Dense + BM25 + Cross-Encoder)."""
 

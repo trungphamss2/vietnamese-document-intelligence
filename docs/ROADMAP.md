@@ -58,6 +58,8 @@
   - [x] Models of the question path preload in the background at server start (`PRELOAD_MODELS_ON_STARTUP`), so the first question no longer waits ~70 s
   - [x] Named Cloudflare tunnel for a fixed address documented in [SETUP.md](SETUP.md); it needs a domain on Cloudflare, which is the owner's step, and has not been run
   - [x] Background indexing so scanned uploads are not cut off by the tunnel's ~100 s request limit (Milestone 07)
+  - [x] Web UI redesign (2026-12-08): pages with their own address (Hỏi đáp, Tìm kiếm, Tài liệu, Hoạt động, Tổng quan hệ thống), conversation history in the browser with Markdown export, a question scope per document, a hybrid search explorer that shows each hit's vector/BM25/rerank ranks without using the LLM, a document panel with the indexed text (`GET /documents/{document_id}/chunks`), a job list (`GET /jobs`), API traffic from `/metrics`, and a command palette (`Ctrl K`)
+  - [x] Streamed answers (2026-12-08): `POST /rag/query/stream` sends each LangGraph step as a Server-Sent Event and the answer text while the LLM writes it (`RAG_STREAMING_ENABLED`, `RAG_STREAM_ANSWER_TOKENS`); the web UI shows the steps live and keeps them with the answer. Checked with scripted LLMs and a mock provider stream; not yet against the real provider
 
 - [x] **Milestone 08: Observability & Containerized Deployment**
 

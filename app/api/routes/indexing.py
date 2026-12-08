@@ -5,6 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.api.uploads import read_upload_limited
+from app.core.config import settings
 from app.core.exceptions import (
     BM25Error,
     ChunkingError,
@@ -19,6 +20,8 @@ from app.core.exceptions import (
 )
 from app.schemas.chunk import (
     DeleteDocumentResponse,
+    DocumentChunk,
+    DocumentChunksResponse,
     DocumentListResponse,
     HybridSearchRequest,
     HybridSearchResponse,
@@ -206,6 +209,43 @@ def list_documents(bm25_service: BM25Service = Depends(get_bm25_service)) -> Doc
     """List indexed documents (read from the BM25 index, which mirrors Qdrant's chunks)."""
     documents = bm25_service.list_documents()
     return DocumentListResponse(total_documents=len(documents), documents=documents)
+
+
+@router.get(
+    "/documents/{document_id}/chunks",
+    response_model=DocumentChunksResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Chunks indexed for one document",
+    description="The text the search index holds for a document, in reading order (OCR text for scanned pages). "
+    "404 for an unknown document, or when DOCUMENT_CHUNKS_API_ENABLED is off.",
+)
+def get_document_chunks(
+    document_id: str, bm25_service: BM25Service = Depends(get_bm25_service)
+) -> DocumentChunksResponse:
+    if not settings.DOCUMENT_CHUNKS_API_ENABLED:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    stored = bm25_service.document_chunks(document_id)
+    if not stored:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Document '{document_id}' is not indexed.")
+    chunks = [
+        DocumentChunk(
+            chunk_id=str(c.get("chunk_id")),
+            chunk_index=int(c.get("chunk_index") or 0),
+            page=c.get("page"),
+            content_type=str(c.get("content_type") or "paragraph"),
+            text=str(c.get("text") or ""),
+            token_count=c.get("token_count"),
+        )
+        for c in stored
+    ]
+    pages = {c.page for c in chunks if c.page is not None}
+    return DocumentChunksResponse(
+        document_id=document_id,
+        filename=str(stored[0].get("filename") or ""),
+        total_chunks=len(chunks),
+        pages=len(pages) or None,
+        chunks=chunks,
+    )
 
 
 @router.delete(

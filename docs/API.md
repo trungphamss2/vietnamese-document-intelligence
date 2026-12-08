@@ -215,6 +215,29 @@ HTTP 404 for an unknown job id: never created, dropped once `INDEX_JOB_HISTORY` 
 
 ---
 
+## `GET /jobs`
+
+Recent background indexing jobs, newest first: the queued and running ones plus the finished ones still kept (at most `INDEX_JOB_HISTORY`). Each item has the same fields as `GET /jobs/{job_id}`; `pending` counts the queued and running jobs. The web UI's *Hoạt động* page and its sidebar counter read it. HTTP 404 when `ASYNC_INDEXING_ENABLED` is off.
+
+| Query parameter | Default | Meaning |
+| --- | --- | --- |
+| `limit` | `50` | Maximum number of jobs returned (1–500; other values answer 422) |
+
+**Example Response (HTTP 200):**
+
+```json
+{
+  "jobs": [
+    {"job_id": "5f0c…", "filename": "hop_dong.pdf", "status": "running", "stage": "embedding",
+     "queue_position": null, "created_at": "2026-12-08T09:12:03Z", "started_at": "2026-12-08T09:12:04Z",
+     "finished_at": null, "result": null, "error": null}
+  ],
+  "pending": 1
+}
+```
+
+---
+
 ## `POST /search/vector` *(Dense Search Baseline)*
 
 Performs cosine semantic vector search across all indexed chunks in Qdrant.
@@ -413,6 +436,42 @@ curl.exe -X POST "http://127.0.0.1:8000/rag/query" `
 
 ---
 
+## `POST /rag/query/stream` *(Server-Sent Events)*
+
+The same request body and the same answer as `POST /rag/query`, sent as a `text/event-stream` while the workflow runs, so a client can show progress instead of waiting 10–50 s for one response. The first bytes leave at once, which also keeps a slow answer under Cloudflare's ~100 s limit for the first response byte. Needs the API key like every route; HTTP 404 when `RAG_STREAMING_ENABLED` is off. A blank query answers `400` and an invalid body `422` before the stream starts.
+
+Each event is `event: <name>` and one `data:` line of JSON. A `: keep-alive` comment line is sent after 15 s without an event.
+
+| Event | Data | When |
+| --- | --- | --- |
+| `start` | `{"query": ...}` | At once |
+| `route` | `{"route": "simple" \| "multi_hop", "sub_queries": [...]}` | The question was classified (and split) |
+| `retrieve` | `{"iteration": 1, "queries": [{"query": ..., "chunks": 10}], "total_chunks": 18}` | A round of hybrid searches finished (`"failed": true` on a query whose search failed) |
+| `evidence` | `{"chunks": 8, "documents": ["hop_dong.pdf", ...]}` | Evidence deduplicated; `chunks: 0` means the answer will be "insufficient evidence" |
+| `generate` | `{}` | An answer generation starts. Text from an earlier `answer_delta` is void from here: the answer is being written again |
+| `answer_delta` | `{"text": ...}` | The next piece of the answer text while the LLM writes it (only with `RAG_STREAM_ANSWER_TOKENS`) |
+| `validate` | `{"outcome": ..., ...}` | Citations checked: `ok` (with `citations`, `insufficient`), `unsupported_numbers`, `retry_citations`, `retry_numbers` (with `numbers`), `follow_up` (with `query`: a further search follows), `rejected` (no valid citation: the answer is replaced by the insufficient-evidence message) |
+| `result` | The `POST /rag/query` response body | Last event on success. The final `answer` can differ from the streamed text (see `rejected`) |
+| `error` | `{"status_code": 502, "detail": ...}` | Last event on failure, with the status `/rag/query` would have answered (`502` provider error, `504` timeout, `500` other) |
+
+```text
+event: start
+data: {"query": "Thời hạn hợp đồng CNTT là bao lâu?"}
+
+event: route
+data: {"route": "simple", "sub_queries": ["Thời hạn hợp đồng CNTT là bao lâu?"]}
+
+event: answer_delta
+data: {"text": "Thời hạn hợp đồng là "}
+
+event: result
+data: {"query": "...", "answer": "Thời hạn hợp đồng là 12 tháng kể từ ngày ký.", "citations": [...], "status": "answered", "metadata": {...}}
+```
+
+A browser reads it with `fetch()` and `response.body` (the web UI does), since `EventSource` cannot send the `X-API-Key` header. Closing the connection stops the events, not the query: the LLM calls already started finish on the server.
+
+---
+
 ## `GET /documents`
 
 Lists the documents currently available to search and RAG, with their chunk counts (read from the BM25 index, which holds the same chunks as Qdrant). Used by the web UI.
@@ -425,6 +484,29 @@ Lists the documents currently available to search and RAG, with their chunk coun
   "documents": [
     {"document_id": "doc_hop_dong_01", "filename": "hop_dong.pdf", "chunks": 12},
     {"document_id": "doc_ngan_sach_01", "filename": "ngan_sach.xlsx", "chunks": 5}
+  ]
+}
+```
+
+---
+
+## `GET /documents/{document_id}/chunks`
+
+Everything the index holds for one document, in reading order: the text search and RAG actually see (OCR text for scanned pages, tables flattened to rows). The web UI shows it in the document panel, which is how a user checks what OCR read. Read from the BM25 index, which holds the same chunks as Qdrant.
+
+`pages` is the number of distinct pages the chunks come from (`null` for formats without pages, such as DOCX and XLSX). HTTP 404 for a document that is not indexed, and for every document when `DOCUMENT_CHUNKS_API_ENABLED` is off.
+
+**Example Response (HTTP 200):**
+
+```json
+{
+  "document_id": "doc_hop_dong_01",
+  "filename": "hop_dong.pdf",
+  "total_chunks": 12,
+  "pages": 3,
+  "chunks": [
+    {"chunk_id": "82ef4059-…", "chunk_index": 0, "page": 1, "content_type": "heading",
+     "text": "HỢP ĐỒNG CUNG CẤP DỊCH VỤ", "token_count": 6}
   ]
 }
 ```

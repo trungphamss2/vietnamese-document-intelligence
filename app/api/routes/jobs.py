@@ -8,13 +8,13 @@ one background worker (`app/services/index_jobs.py`) and GET /jobs/{job_id} repo
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 
 from app.api.routes.indexing import get_document_parser, indexing_error_status
 from app.api.uploads import read_upload_limited
 from app.core.config import settings
 from app.core.exceptions import DocumentParserException
-from app.schemas.jobs import IndexJobResponse
+from app.schemas.jobs import IndexJobListResponse, IndexJobResponse
 from app.services.bm25_service import BM25Service, get_bm25_service
 from app.services.document_parser import DocumentParser
 from app.services.embedding_service import EmbeddingService, get_embedding_service
@@ -97,6 +97,20 @@ def index_document_async(
         return manager.submit(filename=filename, work=work)
     except JobQueueFullError as exc:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc))
+
+
+@router.get(
+    "/jobs",
+    response_model=IndexJobListResponse,
+    summary="Recent background indexing jobs",
+    description="Queued, running and recently finished jobs, newest first (at most INDEX_JOB_HISTORY finished ones).",
+    dependencies=[Depends(_require_async_indexing)],
+)
+def list_jobs(
+    limit: int = Query(50, ge=1, le=500, description="Maximum number of jobs returned"),
+    manager: IndexJobManager = Depends(get_index_job_manager),
+) -> IndexJobListResponse:
+    return IndexJobListResponse(jobs=manager.recent(limit), pending=manager.pending_count())
 
 
 @router.get(
